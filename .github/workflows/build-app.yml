@@ -1,0 +1,42 @@
+name: Build app
+
+# Builds the app and uploads installable artifacts:
+# - PrintFamilyPhoto-simulator.zip: the .app for the iOS Simulator.
+# - PrintFamilyPhoto-unsigned.ipa: an unsigned device build; re-sign it
+#   (for example with your own Apple ID) before installing on a device.
+
+on:
+  push:
+    branches: ["ci/**"]
+  workflow_dispatch:
+
+jobs:
+  build-app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: brew install xcodegen just
+      - name: Generate project
+        run: just generate
+      - name: Build for the simulator
+        run: |
+          xcodebuild build -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto \
+            -configuration Release -sdk iphonesimulator -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO
+          cd build/sim/Build/Products/Release-iphonesimulator
+          zip -qr "$GITHUB_WORKSPACE/PrintFamilyPhoto-simulator.zip" PrintFamilyPhoto.app
+      - name: Build an unsigned device archive
+        run: |
+          xcodebuild build -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto \
+            -configuration Release -sdk iphoneos -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO
+          mkdir -p Payload
+          cp -R build/device/Build/Products/Release-iphoneos/PrintFamilyPhoto.app Payload/
+          zip -qr PrintFamilyPhoto-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrintFamilyPhoto-build
+          path: |
+            PrintFamilyPhoto-simulator.zip
+            PrintFamilyPhoto-unsigned.ipa
