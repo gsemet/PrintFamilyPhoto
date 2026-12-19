@@ -1,0 +1,80 @@
+import XCTest
+
+/// The two demo use cases, recorded as videos by `scripts/screenshots.sh`.
+/// Neither goes as far as the AirPrint sheet.
+final class DemoTests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    /// (a) Open the app, select a photo, tap Print, see the preview with the date at the bottom.
+    func testDemoPrintFromApp() {
+        let app = XCUIApplication()
+        app.launch()
+        let firstPhoto = app.scrollViews.buttons.element(boundBy: 0)
+        XCTAssertTrue(firstPhoto.waitForExistence(timeout: 30), "The grid shows no photo")
+        pause(2)
+        app.buttons["Select"].tap()
+        pause(1)
+        app.scrollViews.buttons.element(boundBy: 1).tap()
+        pause(1.5)
+        app.toolbars.buttons["Print"].tap()
+        XCTAssertTrue(app.navigationBars["Print Preview"].waitForExistence(timeout: 10))
+        pause(5)
+    }
+
+    /// (b) In Photos select a photo, tap Share, select another, choose Print Family Photo,
+    /// see the preview of the two photos and swipe between them.
+    func testDemoShareFromPhotos() {
+        let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+        photos.launch()
+        dismissOnboarding(photos)
+        let select = photos.buttons["Select"]
+        XCTAssertTrue(select.waitForExistence(timeout: 30), "Photos shows no Select button")
+        pause(2)
+        select.tap()
+        pause(1)
+        let grid = photos.images.matching(identifier: "PXGGridLayout-Info")
+        grid.element(boundBy: 0).tap()
+        pause(1)
+        grid.element(boundBy: 1).tap()
+        pause(1)
+        let share = photos.buttons["Share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "Photos shows no Share button")
+        share.tap()
+        pause(2)
+        let entry = photos.cells["Print Family Photo"]
+        if !entry.waitForExistence(timeout: 10) {
+            attachScreenshot(photos, name: "share-sheet-missing-entry")
+            XCTFail("Print Family Photo is not in the share sheet")
+            return
+        }
+        entry.tap()
+        XCTAssertTrue(photos.navigationBars["Print Preview"].waitForExistence(timeout: 20))
+        pause(3)
+        attachScreenshot(photos, name: "5-share-preview")
+        photos.swipeLeft()
+        pause(2)
+        attachScreenshot(photos, name: "6-share-preview-second")
+        photos.swipeRight()
+        pause(2)
+    }
+
+    private func dismissOnboarding(_ photos: XCUIApplication) {
+        for label in ["Continue", "Not Now", "Close", "Done"] {
+            let button = photos.buttons[label]
+            if button.waitForExistence(timeout: 1) { button.tap() }
+        }
+    }
+
+    private func attachScreenshot(_ app: XCUIApplication, name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func pause(_ seconds: TimeInterval) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+}

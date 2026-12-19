@@ -15,6 +15,9 @@ targets:
     platform: iOS
     sources:
       - Sources/PrintFamilyPhoto
+      - Sources/Shared
+    dependencies:
+      - target: PrintFamilyPhotoShare
     info:
       path: Sources/PrintFamilyPhoto/Info.plist
       properties:
@@ -24,6 +27,26 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.PrintFamilyPhoto
+        TARGETED_DEVICE_FAMILY: "1"
+  PrintFamilyPhotoShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Sources/PrintFamilyPhotoShare
+      - Sources/Shared
+    info:
+      path: Sources/PrintFamilyPhotoShare/Info.plist
+      properties:
+        CFBundleDisplayName: Print Family Photo
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 100
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.PrintFamilyPhoto.Share
         TARGETED_DEVICE_FAMILY: "1"
   PrintFamilyPhotoTests:
     type: bundle.unit-test

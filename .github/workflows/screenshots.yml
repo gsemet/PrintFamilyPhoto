@@ -59,7 +59,7 @@ jobs:
             echo "<!-- screenshots -->"
             echo "### Screenshots at \`${sha:0:7}\`"
             echo
-            for name in 1-grid 2-full-screen 3-selection 4-print-preview; do
+            for name in 1-grid 2-full-screen 3-selection 4-print-preview 5-share-preview 6-share-preview-second; do
               echo "<img src=\"$base/$name.png\" width=\"220\" alt=\"$name\"> "
             done
           } > comment.md

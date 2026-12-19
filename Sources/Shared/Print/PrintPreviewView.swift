@@ -1,4 +1,3 @@
-import Photos
 import SwiftUI
 
 /// Shows each photo as it will be printed, on the chosen paper, one page per photo.
@@ -6,9 +5,12 @@ struct PrintPreviewView: View {
     @StateObject private var model: PrintPreviewModel
     @Environment(\.dismiss) private var dismiss
     private let printer = AirPrintPresenter()
+    private let onDone: (() -> Void)?
 
-    init(assets: [PHAsset]) {
-        _model = StateObject(wrappedValue: PrintPreviewModel(assets: assets))
+    /// `onDone` replaces the default dismissal, for a host that is not a SwiftUI sheet (the share extension).
+    init(model: @autoclosure @escaping () -> PrintPreviewModel, onDone: (() -> Void)? = nil) {
+        _model = StateObject(wrappedValue: model())
+        self.onDone = onDone
     }
 
     var body: some View {
@@ -35,7 +37,7 @@ struct PrintPreviewView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
+                    Button("Done") { if let onDone { onDone() } else { dismiss() } }
                 }
             }
             .task { await model.load() }

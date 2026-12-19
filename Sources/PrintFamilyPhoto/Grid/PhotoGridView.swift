@@ -30,7 +30,7 @@ struct PhotoGridView: View {
         }
         .sheet(isPresented: Binding(get: { printItems != nil }, set: { if !$0 { printItems = nil } })) {
             if let printItems {
-                PrintPreviewView(assets: printItems.map(\.asset))
+                PrintPreviewView(model: PrintPreviewModel(assets: printItems.map(\.asset)))
             }
         }
     }

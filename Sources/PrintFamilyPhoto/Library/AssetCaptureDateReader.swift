@@ -1,5 +1,4 @@
 import Foundation
-import ImageIO
 import Photos
 
 /// Reads the EXIF `DateTimeOriginal` of a PhotoKit asset.
@@ -19,10 +18,6 @@ struct AssetCaptureDateReader: CaptureDateReading {
     }
 
     static func captureDate(from data: Data, timeZone: TimeZone = .current) -> Date? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
-              let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
-        return ExifDateParser.parse(text, timeZone: timeZone)
+        ImageMetadata.captureDate(from: data, timeZone: timeZone)
     }
 }
