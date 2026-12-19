@@ -14,6 +14,7 @@ final class DemoTests: XCTestCase {
         app.allowPhotoLibraryIfAsked()
         let firstPhoto = app.scrollViews.buttons.element(boundBy: 0)
         XCTAssertTrue(firstPhoto.waitForExistence(timeout: 30), "The grid shows no photo")
+        mark("a.start")
         pause(2)
         app.buttons["Select"].tap()
         pause(1)
@@ -24,6 +25,7 @@ final class DemoTests: XCTestCase {
         printButton.tap()
         XCTAssertTrue(app.navigationBars["Print Preview"].waitForExistence(timeout: 10))
         pause(5)
+        mark("a.end")
     }
 
     /// (b) In Photos select a photo, tap Share, select another, choose Print Family Photo,
@@ -34,6 +36,7 @@ final class DemoTests: XCTestCase {
         dismissOnboarding(photos)
         let select = photos.buttons["Select"]
         XCTAssertTrue(select.waitForExistence(timeout: 30), "Photos shows no Select button")
+        mark("b.start")
         pause(2)
         select.tap()
         pause(1)
@@ -63,6 +66,7 @@ final class DemoTests: XCTestCase {
         attachScreenshot(photos, name: "6-share-preview-second")
         photos.swipeRight()
         pause(2)
+        mark("b.end")
     }
 
     private func dismissOnboarding(_ photos: XCUIApplication) {
@@ -77,6 +81,15 @@ final class DemoTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Writes the current time to /tmp/pfp-markers/<name>. `scripts/screenshots.sh` uses these marks to
+    /// cut the dead time before and after the demo out of the recording. The test runs on the Mac, so
+    /// /tmp is the Mac's.
+    private func mark(_ name: String) {
+        let folder = "/tmp/pfp-markers"
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try? String(Date().timeIntervalSince1970).write(toFile: "\(folder)/\(name)", atomically: true, encoding: .utf8)
     }
 
     private func pause(_ seconds: TimeInterval) {
