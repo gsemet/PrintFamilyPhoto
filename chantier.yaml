@@ -1,0 +1,6 @@
+# chantier configuration, at the code repository's root.
+long_gate:
+  # Simulator runs are not isolated per worktree, so gates run one at a time.
+  parallel: 1
+  commands:
+    longgate: just longgate

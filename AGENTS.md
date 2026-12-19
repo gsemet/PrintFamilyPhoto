@@ -23,8 +23,10 @@ user's `~/.config/uv/uv.toml` is not used.
 
 ## Gates
 
-- Fast gate: `just lint`
-- Long gate: `just longgate` (lint, then build and unit tests on an iOS Simulator)
+- Fast gate (after each change): `just lint`.
+- Long gate (before a pull request): `just longgate` (lint, then build and unit tests on an iOS
+  Simulator), declared as `longgate` in `chantier.yaml`. It runs on macOS with Xcode only.
+- A change to the docs alone needs no long gate.
 - CI (`.github/workflows/ci.yml`) runs lint, build and tests on a macOS runner for every PR.
 
 ## Layout
