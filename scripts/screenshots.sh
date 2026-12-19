@@ -56,9 +56,16 @@ for folder in ("screenshots-raw", "demo-b-share-from-photos-raw"):
         for att in test.get("attachments", []):
             name = att.get("suggestedHumanReadableName", "")
             stem = name.split("_")[0]
-        if not re.fullmatch(r"[A-Za-z0-9.-]+", stem) or stem.endswith(".mp4"):
-            continue  # system attachments (UI snapshots, debug descriptions, recordings) are not ours
-            shutil.copy(raw / att["exportedFileName"], out / f"{stem}.png")
+            source = raw / att["exportedFileName"]
+            if name.startswith("App UI hierarchy"):
+                # Kept for diagnosis when a UI test cannot find an element.
+                debug = out / "debug"
+                debug.mkdir(exist_ok=True)
+                shutil.copy(source, debug / f"hierarchy-{len(list(debug.iterdir())) + 1}.txt")
+                continue
+            if not re.fullmatch(r"[A-Za-z0-9.-]+", stem) or source.suffix != ".png":
+                continue  # other system attachments (snapshots, recordings) are not ours
+            shutil.copy(source, out / f"{stem}.png")
             print("screenshot", stem)
 PY
 ls -l "$out"
