@@ -48,7 +48,7 @@ for raw in screenshots-raw demo-b-share-from-photos-raw; do
   xcrun xcresulttool export attachments --path "build/$raw.xcresult" --output-path "build/$raw"
 done
 python3 - "$out" <<'PY'
-import json, pathlib, shutil, sys
+import json, pathlib, re, shutil, sys
 out = pathlib.Path(sys.argv[1])
 for folder in ("screenshots-raw", "demo-b-share-from-photos-raw"):
     raw = pathlib.Path("build") / folder
@@ -56,6 +56,8 @@ for folder in ("screenshots-raw", "demo-b-share-from-photos-raw"):
         for att in test.get("attachments", []):
             name = att.get("suggestedHumanReadableName", "")
             stem = name.split("_")[0]
+        if not re.fullmatch(r"[A-Za-z0-9.-]+", stem) or stem.endswith(".mp4"):
+            continue  # system attachments (UI snapshots, debug descriptions, recordings) are not ours
             shutil.copy(raw / att["exportedFileName"], out / f"{stem}.png")
             print("screenshot", stem)
 PY
