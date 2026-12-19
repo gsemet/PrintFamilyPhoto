@@ -20,10 +20,11 @@ targets:
       properties:
         UILaunchScreen: {}
         CFBundleDisplayName: Print Family Photo
-        NSPhotoLibraryUsageDescription: Choose family photos to print.
+        NSPhotoLibraryUsageDescription: Print Family Photo needs access to your photos so you can choose family photos to print.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.PrintFamilyPhoto
+        TARGETED_DEVICE_FAMILY: "1"
   PrintFamilyPhotoTests:
     type: bundle.unit-test
     platform: iOS
