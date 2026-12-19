@@ -29,8 +29,10 @@ shots_status=0
 run_tests screenshots-raw -only-testing:PrintFamilyPhotoUITests/ScreenshotTests || shots_status=$?
 
 # One screen recording per use case; the recorder is stopped with SIGINT so the file is finalised.
-record() { # $1 = video name, $2 = test name
-  xcrun simctl io "$udid" recordVideo --codec h264 --force "$out/$1.mp4" &
+record() { # $1 = video name, $2 = test name, $3 = marker prefix (a or b)
+  rm -rf /tmp/pfp-markers
+  local began; began="$(python3 -c 'import time; print(time.time())')"
+  xcrun simctl io "$udid" recordVideo --codec h264 --force "build/$1-raw.mp4" &
   local recorder=$!
   sleep 2
   local status=0
@@ -38,11 +40,33 @@ record() { # $1 = video name, $2 = test name
   sleep 1
   kill -INT "$recorder"
   wait "$recorder" || true
+  trim_video "build/$1-raw.mp4" "$out/$1.mp4" "$began" "$3"
   return "$status"
 }
+
+# Cuts the recording to the part between the test's start and end marks (one second of margin),
+# then shrinks it: a short 540 px wide clip is enough for a pull request.
+trim_video() { # $1 = raw video, $2 = output, $3 = recording start time, $4 = marker prefix
+  local start end
+  start="$(python3 - "$3" "/tmp/pfp-markers/$4.start" <<'PY'
+import os, sys
+began, path = float(sys.argv[1]), sys.argv[2]
+print(max(0.0, float(open(path).read()) - began - 1.0) if os.path.exists(path) else 0.0)
+PY
+)"
+  end="$(python3 - "$3" "/tmp/pfp-markers/$4.end" <<'PY'
+import os, sys
+began, path = float(sys.argv[1]), sys.argv[2]
+print(float(open(path).read()) - began + 1.0 if os.path.exists(path) else 0)
+PY
+)"
+  local to=(); [ "$end" != "0" ] && to=(-to "$end")
+  ffmpeg -y -loglevel error -ss "$start" ${to[@]+"${to[@]}"} -i "$1" -an -vf "scale=540:-2,fps=30" \
+    -c:v libx264 -crf 28 -preset veryfast -pix_fmt yuv420p -movflags +faststart "$2"
+}
 demo_status=0
-record demo-a-print-from-app testDemoPrintFromApp || demo_status=$?
-record demo-b-share-from-photos testDemoShareFromPhotos || demo_status=$?
+record demo-a-print-from-app testDemoPrintFromApp a || demo_status=$?
+record demo-b-share-from-photos testDemoShareFromPhotos b || demo_status=$?
 
 for raw in screenshots-raw demo-b-share-from-photos-raw; do
   xcrun xcresulttool export attachments --path "build/$raw.xcresult" --output-path "build/$raw"
