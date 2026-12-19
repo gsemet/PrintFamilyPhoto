@@ -9,16 +9,8 @@ bundle_id="com.example.PrintFamilyPhoto"
 rm -rf build/*-raw build/*.xcresult "$out"
 mkdir -p "$out"
 
-udid="$(xcrun simctl list devices available | grep -m1 'iPhone 1[5-9]' | grep -oE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}')"
+udid="$(scripts/simulator-fixture.sh)"
 echo "Simulator: $udid"
-# A clean simulator, so the library holds only the sample photos.
-xcrun simctl shutdown "$udid" 2>/dev/null || true
-xcrun simctl erase "$udid"
-xcrun simctl boot "$udid" || true
-xcrun simctl bootstatus "$udid" -b
-xcrun simctl addmedia "$udid" Tests/Fixtures/SamplePhotos/*.jpg
-# The Photos library indexes the new media in the background; a cold CI simulator needs a moment.
-sleep 30
 
 # The app must be installed before its permission can be granted.
 xcodebuild build-for-testing -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhotoUITests \
@@ -48,8 +40,9 @@ record() { # $1 = video name, $2 = test name
   wait "$recorder" || true
   return "$status"
 }
-record demo-a-print-from-app testDemoPrintFromApp
-record demo-b-share-from-photos testDemoShareFromPhotos
+demo_status=0
+record demo-a-print-from-app testDemoPrintFromApp || demo_status=$?
+record demo-b-share-from-photos testDemoShareFromPhotos || demo_status=$?
 
 for raw in screenshots-raw demo-b-share-from-photos-raw; do
   xcrun xcresulttool export attachments --path "build/$raw.xcresult" --output-path "build/$raw"
@@ -67,4 +60,4 @@ for folder in ("screenshots-raw", "demo-b-share-from-photos-raw"):
             print("screenshot", stem)
 PY
 ls -l "$out"
-exit "$shots_status"
+[ "$shots_status" -eq 0 ] && [ "$demo_status" -eq 0 ] || exit 1

@@ -37,10 +37,12 @@ final class DemoTests: XCTestCase {
         pause(2)
         select.tap()
         pause(1)
+        attachScreenshot(photos, name: "photos-select-mode")
         let grid = photos.images.matching(identifier: "PXGGridLayout-Info")
-        grid.element(boundBy: 0).tap()
+        // Tap at the centre of the cell: the Photos grid reports its cells as not hittable.
+        grid.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         pause(1)
-        grid.element(boundBy: 1).tap()
+        grid.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         pause(1)
         let share = photos.buttons["Share"]
         XCTAssertTrue(share.waitForExistence(timeout: 5), "Photos shows no Share button")
