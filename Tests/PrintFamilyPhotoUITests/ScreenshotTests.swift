@@ -8,6 +8,7 @@ final class ScreenshotTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app.launch()
+        app.allowPhotoLibraryIfAsked()
     }
 
     func testCaptureMainScreens() {
