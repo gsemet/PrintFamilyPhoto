@@ -1,6 +1,6 @@
 # Requires macOS with Xcode, XcodeGen and SwiftLint (brew install xcodegen swiftlint just).
 
-destination := "platform=iOS Simulator,name=iPhone 15"
+destination := "platform=iOS Simulator,name=iPhone 17"
 
 default:
     @just --list
