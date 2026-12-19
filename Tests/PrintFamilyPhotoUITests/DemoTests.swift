@@ -70,7 +70,11 @@ final class DemoTests: XCTestCase {
     }
 
     private func dismissOnboarding(_ photos: XCUIApplication) {
-        for label in ["Continue", "Not Now", "Close", "Done"] {
+        // "What's New in Photos" appears a few seconds after the first launch on a fresh simulator and
+        // hides the grid: wait for it, then clear any other first-run screen.
+        let whatsNew = photos.buttons["Continue"]
+        if whatsNew.waitForExistence(timeout: 20) { whatsNew.tap() }
+        for label in ["Not Now", "Close", "Done"] {
             let button = photos.buttons[label]
             if button.waitForExistence(timeout: 1) { button.tap() }
         }
