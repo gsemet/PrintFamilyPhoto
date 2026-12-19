@@ -1,6 +1,8 @@
 # PrintFamilyPhoto
 
-A native iOS app (SwiftUI, iOS 17+) for printing family photos.
+A native iOS app (SwiftUI, iPhone, iOS 17+) for printing family photos. Browse the library in a
+Photos-like grid, select photos, preview each one with its date on a paper format, and print with
+AirPrint.
 
 ## Getting started (macOS)
 
@@ -11,7 +13,7 @@ open PrintFamilyPhoto.xcodeproj
 just longgate   # lint, build and test
 ```
 
-See [AGENTS.md](AGENTS.md) for conventions and gates.
+Rules for changes: [AGENTS.md](AGENTS.md) and [constitution.md](constitution.md).
 
 ## License
 

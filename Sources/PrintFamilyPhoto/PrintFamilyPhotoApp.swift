@@ -4,7 +4,7 @@ import SwiftUI
 struct PrintFamilyPhotoApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            PhotoLibraryAccessView()
         }
     }
 }
