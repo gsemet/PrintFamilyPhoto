@@ -1,0 +1,41 @@
+name: PrintFamilyPhoto
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  PrintFamilyPhoto:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/PrintFamilyPhoto
+    info:
+      path: Sources/PrintFamilyPhoto/Info.plist
+      properties:
+        UILaunchScreen: {}
+        CFBundleDisplayName: Print Family Photo
+        NSPhotoLibraryUsageDescription: Choose family photos to print.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.PrintFamilyPhoto
+  PrintFamilyPhotoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/PrintFamilyPhotoTests
+    dependencies:
+      - target: PrintFamilyPhoto
+schemes:
+  PrintFamilyPhoto:
+    build:
+      targets:
+        PrintFamilyPhoto: all
+    test:
+      targets:
+        - PrintFamilyPhotoTests
