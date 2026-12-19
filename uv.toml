@@ -1,0 +1,5 @@
+# Keep uv and uvx on the public Python Package Index.
+# The explicit default index prevents uv from inheriting a configured corporate or workspace
+# package index. Pass it with `--config-file uv.toml` when running `uv` or `uvx` here.
+index-url = "https://pypi.org/simple"
+index-strategy = "first-index"

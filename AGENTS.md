@@ -15,6 +15,12 @@ Building and testing need **macOS with Xcode**. On Windows or Linux an agent can
 configuration but cannot run the gates: say so, and never report a gate as passed without running it.
 Install the tools on a Mac with `brew install xcodegen swiftlint just`.
 
+## Python tooling
+
+Tools run through `uv`/`uvx` (for example chantier) must use the public PyPI: pass
+`--config-file uv.toml` (the repository's explicit config) so a corporate mirror configured in the
+user's `~/.config/uv/uv.toml` is not used.
+
 ## Gates
 
 - Fast gate: `just lint`
