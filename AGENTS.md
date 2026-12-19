@@ -24,7 +24,7 @@ user's `~/.config/uv/uv.toml` is not used.
 ## Gates
 
 - Fast gate: `just lint`
-- Long gate: `just gate` (lint, then build and unit tests on an iOS Simulator)
+- Long gate: `just longgate` (lint, then build and unit tests on an iOS Simulator)
 - CI (`.github/workflows/ci.yml`) runs lint, build and tests on a macOS runner for every PR.
 
 ## Layout

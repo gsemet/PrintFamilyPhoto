@@ -18,5 +18,5 @@ build: generate
 test: generate
     xcodebuild test -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto -destination '{{destination}}' CODE_SIGNING_ALLOWED=NO
 
-# Fast gate: lint only. Long gate: lint, build and tests.
-gate: lint test
+# Fast gate: `just lint`. Long gate: `just longgate` (lint, build and tests).
+longgate: lint test
