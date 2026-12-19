@@ -19,7 +19,9 @@ final class DemoTests: XCTestCase {
         pause(1)
         app.scrollViews.buttons.element(boundBy: 1).tap()
         pause(1.5)
-        app.toolbars.buttons["Print"].tap()
+        let printButton = app.buttons["Print"].firstMatch
+        XCTAssertTrue(printButton.waitForExistence(timeout: 10), "No Print button in Select mode")
+        printButton.tap()
         XCTAssertTrue(app.navigationBars["Print Preview"].waitForExistence(timeout: 10))
         pause(5)
     }
