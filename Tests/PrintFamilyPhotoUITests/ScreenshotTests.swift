@@ -1,0 +1,46 @@
+import XCTest
+
+/// Walks the main screens and attaches a screenshot of each one.
+/// CI runs it with `scripts/screenshots.sh`, which loads the sample photos first.
+final class ScreenshotTests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app.launch()
+    }
+
+    func testCaptureMainScreens() {
+        let firstPhoto = app.scrollViews.buttons.element(boundBy: 0)
+        XCTAssertTrue(firstPhoto.waitForExistence(timeout: 30), "The grid shows no photo")
+        pause()
+        capture("1-grid")
+
+        firstPhoto.tap()
+        pause()
+        capture("2-full-screen")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        app.buttons["Select"].tap()
+        for index in 0..<3 {
+            app.scrollViews.buttons.element(boundBy: index).tap()
+        }
+        capture("3-selection")
+
+        app.toolbars.buttons["Print"].tap()
+        XCTAssertTrue(app.navigationBars["Print Preview"].waitForExistence(timeout: 10))
+        pause(4)
+        capture("4-print-preview")
+    }
+
+    private func pause(_ seconds: TimeInterval = 2) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

@@ -32,6 +32,13 @@ targets:
       - Tests/PrintFamilyPhotoTests
     dependencies:
       - target: PrintFamilyPhoto
+  PrintFamilyPhotoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/PrintFamilyPhotoUITests
+    dependencies:
+      - target: PrintFamilyPhoto
 schemes:
   PrintFamilyPhoto:
     build:
@@ -40,3 +47,10 @@ schemes:
     test:
       targets:
         - PrintFamilyPhotoTests
+  PrintFamilyPhotoUITests:
+    build:
+      targets:
+        PrintFamilyPhoto: all
+    test:
+      targets:
+        - PrintFamilyPhotoUITests
