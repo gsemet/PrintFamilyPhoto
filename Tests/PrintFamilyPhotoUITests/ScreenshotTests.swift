@@ -12,7 +12,12 @@ final class ScreenshotTests: XCTestCase {
 
     func testCaptureMainScreens() {
         let firstPhoto = app.scrollViews.buttons.element(boundBy: 0)
-        XCTAssertTrue(firstPhoto.waitForExistence(timeout: 30), "The grid shows no photo")
+        if !firstPhoto.waitForExistence(timeout: 30) {
+            capture("0-grid-missing")
+            print("UI hierarchy:\n\(app.debugDescription)")
+            XCTFail("The grid shows no photo")
+            return
+        }
         pause()
         capture("1-grid")
 

@@ -17,6 +17,8 @@ xcrun simctl erase "$udid"
 xcrun simctl boot "$udid" || true
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl addmedia "$udid" Tests/Fixtures/SamplePhotos/*.jpg
+# The Photos library indexes the new media in the background; a cold CI simulator needs a moment.
+sleep 30
 
 # The app must be installed before its permission can be granted.
 xcodebuild build-for-testing -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhotoUITests \
@@ -31,7 +33,8 @@ run_tests() { # $1 = result name, rest = extra xcodebuild arguments
 }
 
 # Screenshots of the main screens.
-run_tests screenshots-raw -only-testing:PrintFamilyPhotoUITests/ScreenshotTests
+shots_status=0
+run_tests screenshots-raw -only-testing:PrintFamilyPhotoUITests/ScreenshotTests || shots_status=$?
 
 # One screen recording per use case; the recorder is stopped with SIGINT so the file is finalised.
 record() { # $1 = video name, $2 = test name
@@ -64,3 +67,4 @@ for folder in ("screenshots-raw", "demo-b-share-from-photos-raw"):
             print("screenshot", stem)
 PY
 ls -l "$out"
+exit "$shots_status"
