@@ -151,7 +151,10 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(optionsBar.waitForExistence(timeout: 10), "AirPrint Options sheet did not appear")
         pause(1.5)
         capture(app, "8-airprint-sheet")
-        optionsBar.buttons["Cancel"].firstMatch.tap()
+        let dismissButton = optionsBar.buttons["Cancel"].exists
+            ? optionsBar.buttons["Cancel"].firstMatch
+            : optionsBar.buttons.element(boundBy: 0)
+        if dismissButton.exists { dismissButton.tap() }
     }
 
     private func pause(_ seconds: TimeInterval = 2) {
