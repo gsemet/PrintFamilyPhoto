@@ -12,7 +12,13 @@ xcrun simctl shutdown "$udid" 2>/dev/null || true
 xcrun simctl erase "$udid"
 xcrun simctl boot "$udid" || true
 xcrun simctl bootstatus "$udid" -b
-xcrun simctl addmedia "$udid" Tests/Fixtures/SamplePhotos/*.jpg
+# Stable status bar for the recordings: 9:41, full battery and signal.
+xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+# The sample photos get EXIF capture dates spread over several years (see the script).
+dated="$(mktemp -d)"
+swift scripts/set-exif-dates.swift Tests/Fixtures/SamplePhotos "$dated"
+xcrun simctl addmedia "$udid" "$dated"/*.jpg
+rm -rf "$dated"
 # The Photos library indexes the new media in the background; a cold CI simulator needs a moment.
 sleep 30
 xcrun simctl launch "$udid" com.apple.mobileslideshow

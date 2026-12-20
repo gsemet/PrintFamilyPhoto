@@ -1,7 +1,8 @@
 name: Screenshots
 
 # Runs the app in an iOS Simulator with the sample photos and captures the main screens.
-# The images are stored on the `screenshots` branch and shown in a pull request comment.
+# The PNGs, the animated GIFs and the MP4 clips (only files made by the tests) are stored on the
+# `screenshots` branch; the PNGs and GIFs are shown in a pull request comment, the MP4s are linked.
 
 on:
   pull_request:
@@ -48,7 +49,7 @@ jobs:
           }
           rm -rf "shots/$folder"
           mkdir -p "shots/$folder/$sha"
-          cp build/screenshots/*.png "shots/$folder/$sha/"
+          cp build/screenshots/*.png build/screenshots/*.gif build/screenshots/*.mp4 "shots/$folder/$sha/"
           git -C shots config user.name "github-actions"
           git -C shots config user.email "actions@users.noreply.github.com"
           git -C shots add -A
@@ -59,9 +60,21 @@ jobs:
             echo "<!-- screenshots -->"
             echo "### Screenshots at \`${sha:0:7}\`"
             echo
-            for name in 1-grid 2-full-screen 3-selection 4-print-preview 5-share-preview 6-share-preview-second; do
+            for path in build/screenshots/*.png; do
+              name="$(basename "$path" .png)"
               echo "<img src=\"$base/$name.png\" width=\"220\" alt=\"$name\"> "
             done
+            echo
+            for path in build/screenshots/*.gif; do
+              name="$(basename "$path" .gif)"
+              echo "**$name**"
+              echo
+              echo "<img src=\"$base/$name.gif\" width=\"360\" alt=\"$name\">"
+              echo
+              echo "[Download the MP4]($base/$name.mp4)"
+              echo
+            done
+            echo "_A video can be played in the pull request only by dragging the MP4 into the description in the web editor._"
           } > comment.md
           echo "Screenshots: $base"
           if [ "${{ github.event_name }}" = "pull_request" ]; then

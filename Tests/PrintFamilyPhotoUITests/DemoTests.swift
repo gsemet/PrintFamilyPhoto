@@ -7,28 +7,48 @@ final class DemoTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// (a) Open the app, select a photo, tap Print, see the preview with the date at the bottom.
+    /// (a) Open the app, select a photo then a second one, tap Print, change the paper format,
+    /// swipe between the pages and see the date at the bottom. Stops before the AirPrint sheet.
+    /// The sample photos carry EXIF dates after Apple's 2009 ones, so they are the last grid cells.
     func testDemoPrintFromApp() {
         let app = XCUIApplication()
         app.launch()
         app.allowPhotoLibraryIfAsked()
-        let firstPhoto = app.scrollViews.buttons.element(boundBy: 0)
-        XCTAssertTrue(firstPhoto.waitForExistence(timeout: 30), "The grid shows no photo")
+        let cells = app.scrollViews.buttons
+        XCTAssertTrue(cells.element(boundBy: 0).waitForExistence(timeout: 30), "The grid shows no photo")
         mark("a.start")
         pause(2)
+        attachScreenshot(app, name: "a1-grid")
         app.buttons["Select"].tap()
-        pause(1)
-        app.scrollViews.buttons.element(boundBy: 1).tap()
         pause(1.5)
+        cells.element(boundBy: cells.count - 1).tap()
+        pause(1.5) // the selection animation ends before the screenshot
+        attachScreenshot(app, name: "a2-select-one")
+        cells.element(boundBy: cells.count - 2).tap()
+        pause(1.5)
+        attachScreenshot(app, name: "a3-select-two")
         let printButton = app.buttons["Print"].firstMatch
         XCTAssertTrue(printButton.waitForExistence(timeout: 10), "No Print button in Select mode")
         printButton.tap()
         XCTAssertTrue(app.navigationBars["Print Preview"].waitForExistence(timeout: 10))
-        pause(5)
+        pause(3)
+        attachScreenshot(app, name: "a4-preview-10x15")
+        app.swipeLeft()
+        pause(1.5)
+        attachScreenshot(app, name: "a5-preview-10x15-second")
+        app.swipeRight()
+        pause(1)
+        for (label, name) in [("13x18", "a6-preview-13x18"), ("A4", "a7-preview-a4")] {
+            app.buttons[label].tap()
+            pause(2)
+            attachScreenshot(app, name: name)
+        }
+        app.swipeLeft()
+        pause(2)
         mark("a.end")
     }
 
-    /// (b) In Photos select a photo, tap Share, select another, choose Print Family Photo,
+    /// (b) In Photos select two photos (ours, the newest), tap Share, choose Print Family Photo,
     /// see the preview of the two photos and swipe between them.
     func testDemoShareFromPhotos() {
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
@@ -40,32 +60,35 @@ final class DemoTests: XCTestCase {
         pause(2)
         select.tap()
         pause(1)
-        attachScreenshot(photos, name: "photos-select-mode")
         let grid = photos.images.matching(identifier: "PXGGridLayout-Info")
         // Tap at the centre of the cell: the Photos grid reports its cells as not hittable.
-        grid.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // The newest photos are at the end of the grid and are ours.
+        let centre = CGVector(dx: 0.5, dy: 0.5)
+        grid.element(boundBy: grid.count - 1).coordinate(withNormalizedOffset: centre).tap()
         pause(1)
-        grid.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        pause(1)
+        grid.element(boundBy: grid.count - 2).coordinate(withNormalizedOffset: centre).tap()
+        pause(1.5) // the checkmarks finish animating
+        attachScreenshot(photos, name: "b1-photos-selection")
         let share = photos.buttons["Share"]
         XCTAssertTrue(share.waitForExistence(timeout: 5), "Photos shows no Share button")
         share.tap()
-        pause(2)
         let entry = photos.cells["Print Family Photo"]
         if !entry.waitForExistence(timeout: 10) {
             attachScreenshot(photos, name: "share-sheet-missing-entry")
             XCTFail("Print Family Photo is not in the share sheet")
             return
         }
+        pause(1)
+        attachScreenshot(photos, name: "b2-share-sheet")
         entry.tap()
+        mark("b.cutfrom") // the share sheet stays still until the extension is shown: cut out of the clip
         XCTAssertTrue(photos.navigationBars["Print Preview"].waitForExistence(timeout: 20))
-        pause(3)
+        mark("b.cutto")
+        pause(2)
         attachScreenshot(photos, name: "5-share-preview")
         photos.swipeLeft()
         pause(2)
         attachScreenshot(photos, name: "6-share-preview-second")
-        photos.swipeRight()
-        pause(2)
         mark("b.end")
     }
 
@@ -78,6 +101,11 @@ final class DemoTests: XCTestCase {
             let button = photos.buttons[label]
             if button.waitForExistence(timeout: 1) { button.tap() }
         }
+        // The notification request comes from the system, about ten seconds after Photos opens.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deny = springboard.alerts.buttons["Don't Allow"]
+        if deny.waitForExistence(timeout: 25) { deny.tap() }
+        pause(1)
     }
 
     private func attachScreenshot(_ app: XCUIApplication, name: String) {

@@ -12,8 +12,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func testCaptureMainScreens() {
-        let firstPhoto = app.scrollViews.buttons.element(boundBy: 0)
-        if !firstPhoto.waitForExistence(timeout: 30) {
+        let cells = app.scrollViews.buttons
+        if !cells.element(boundBy: 0).waitForExistence(timeout: 30) {
             capture("0-grid-missing")
             print("UI hierarchy:\n\(app.debugDescription)")
             XCTFail("The grid shows no photo")
@@ -22,14 +22,17 @@ final class ScreenshotTests: XCTestCase {
         pause()
         capture("1-grid")
 
-        firstPhoto.tap()
+        // Our sample photos are the last cells (they are dated after Apple's 2009 ones).
+        cells.element(boundBy: cells.count - 1).tap()
         pause()
         capture("2-full-screen")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         app.buttons["Select"].tap()
-        for index in 0..<3 {
-            app.scrollViews.buttons.element(boundBy: index).tap()
+        pause(1)
+        for offset in 1...3 {
+            cells.element(boundBy: cells.count - offset).tap()
+            pause(1)
         }
         capture("3-selection")
 
