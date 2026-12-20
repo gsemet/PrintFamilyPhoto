@@ -1,7 +1,9 @@
 import Photos
 import UIKit
 
-/// Loads and caches grid thumbnails through a shared `PHCachingImageManager` and in-memory `NSCache`.
+/// Loads and caches thumbnails using a `PHCachingImageManager` and bounded in-memory `NSCache`.
+/// Each grid can hold its own instance so clearing prefetch in one screen does not evict another.
+@MainActor
 final class ThumbnailLoader {
     static let shared = ThumbnailLoader()
 
@@ -30,7 +32,7 @@ final class ThumbnailLoader {
         memoryCache.object(forKey: cacheKey(for: asset, pixelSide: pixelSide))
     }
 
-    func load(_ asset: PHAsset, side: CGFloat, deliver: @escaping (UIImage) -> Void) -> PHImageRequestID {
+    func load(_ asset: PHAsset, side: CGFloat, deliver: @escaping @MainActor (UIImage) -> Void) -> PHImageRequestID {
         let pixelSide = Int(side.rounded())
         let key = cacheKey(for: asset, pixelSide: pixelSide)
         if let hit = memoryCache.object(forKey: key) {
@@ -46,14 +48,21 @@ final class ThumbnailLoader {
         ) { [weak self] image, info in
             guard let image else { return }
             let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
-            if !degraded {
-                let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
-                self?.memoryCache.setObject(image, forKey: key, cost: cost)
+            let apply = { @MainActor [weak self] in
+                guard let self else { return }
+                if degraded, self.memoryCache.object(forKey: key) != nil {
+                    return
+                }
+                if !degraded {
+                    let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+                    self.memoryCache.setObject(image, forKey: key, cost: cost)
+                }
+                deliver(image)
             }
             if Thread.isMainThread {
-                deliver(image)
+                MainActor.assumeIsolated { apply() }
             } else {
-                DispatchQueue.main.async { deliver(image) }
+                DispatchQueue.main.async { apply() }
             }
         }
     }

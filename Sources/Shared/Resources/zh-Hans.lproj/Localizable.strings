@@ -23,3 +23,12 @@
 "Short" = "短格式";
 "ISO" = "ISO";
 "Sent to printer" = "已发送到打印机";
+"No Photos" = "没有照片";
+"Limited photo access" = "照片访问权限受限";
+"Manage" = "管理";
+"Album" = "相簿";
+"Photo" = "照片";
+"Selected" = "已选择";
+"Vertical position" = "垂直位置";
+"Alignment" = "对齐方式";
+"Date style %lld" = "日期样式 %lld";

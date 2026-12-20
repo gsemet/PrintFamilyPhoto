@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// High-performance UIKit `UICollectionView` photo grid backed directly by `PHFetchResult<PHAsset>`
-/// with cell reuse, `PHCachingImageManager` prefetching, and instant jump-to-bottom.
+/// with cell reuse, per-grid `PHCachingImageManager` prefetching, and instant jump-to-bottom.
 struct PhotoCollectionGridView: UIViewRepresentable {
     let fetchResult: PHFetchResult<PHAsset>?
     let selection: PhotoSelection
@@ -15,11 +15,7 @@ struct PhotoCollectionGridView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UICollectionView {
-        let layout = UICollectionViewFlowLayout()
-        layout.minimumInteritemSpacing = 1
-        layout.minimumLineSpacing = 1
-
-        let collectionView = PhotoGridCollectionView(frame: .zero, collectionViewLayout: layout)
+        let collectionView = PhotoGridCollectionView(frame: .zero, collectionViewLayout: Self.makeLayout())
         collectionView.backgroundColor = .systemBackground
         collectionView.alwaysBounceVertical = true
         collectionView.register(PhotoGridCell.self, forCellWithReuseIdentifier: PhotoGridCell.reuseID)
@@ -42,24 +38,45 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         coordinator.selection = selection
 
         if resultChanged {
-            ThumbnailLoader.shared.stopCachingAll()
+            coordinator.loader.stopCachingAll()
             coordinator.fetchResult = fetchResult
             coordinator.hasScrolledToBottom = false
             collectionView.reloadData()
-            coordinator.scrollToBottomIfNeeded(in: collectionView)
+            coordinator.scheduleScrollToBottom(in: collectionView)
         } else if selectionChanged {
             coordinator.updateVisibleSelection(in: collectionView)
         }
     }
 
+    /// Compositional 3-column square grid with exact fractional width (no 1 pt trailing rounding gap).
+    private static func makeLayout() -> UICollectionViewCompositionalLayout {
+        let itemSize = NSCollectionLayoutSize(
+            widthDimension: .fractionalWidth(1.0 / 3.0),
+            heightDimension: .fractionalWidth(1.0 / 3.0)
+        )
+        let item = NSCollectionLayoutItem(layoutSize: itemSize)
+        let groupSize = NSCollectionLayoutSize(
+            widthDimension: .fractionalWidth(1.0),
+            heightDimension: .fractionalWidth(1.0 / 3.0)
+        )
+        let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize, subitems: [item])
+        group.interItemSpacing = .fixed(1)
+        let section = NSCollectionLayoutSection(group: group)
+        section.interGroupSpacing = 1
+        return UICollectionViewCompositionalLayout(section: section)
+    }
+
+    @MainActor
     final class Coordinator: NSObject, UICollectionViewDataSource, UICollectionViewDelegate,
                              UICollectionViewDataSourcePrefetching {
+        let loader = ThumbnailLoader()
         var fetchResult: PHFetchResult<PHAsset>?
         var selection = PhotoSelection()
         var onOpen: (PhotoItem) -> Void
         var onToggle: (String) -> Void
         var hasScrolledToBottom = false
         private var lastWidth: CGFloat = 0
+        private var lastScale: CGFloat = 0
         private var thumbnailPixelSide: CGFloat = 360
 
         init(onOpen: @escaping (PhotoItem) -> Void, onToggle: @escaping (String) -> Void) {
@@ -69,28 +86,29 @@ struct PhotoCollectionGridView: UIViewRepresentable {
 
         func handleLayoutChange(in collectionView: UICollectionView) {
             let width = collectionView.bounds.width
+            let scale = collectionView.traitCollection.displayScale
             guard width > 0 else { return }
-            if abs(width - lastWidth) > 0.5 {
+            let resolvedScale = scale > 0 ? scale : 2
+            if abs(width - lastWidth) > 0.5 || abs(resolvedScale - lastScale) > 0.01 {
                 lastWidth = width
-                let cellSide = floor((width - 2) / 3)
-                if let flow = collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
-                    flow.itemSize = CGSize(width: cellSide, height: cellSide)
-                }
-                let scale = collectionView.window?.screen.scale ?? 3
-                thumbnailPixelSide = cellSide * scale
+                lastScale = resolvedScale
+                thumbnailPixelSide = ((width - 2) / 3) * resolvedScale
             }
-            scrollToBottomIfNeeded(in: collectionView)
+            scheduleScrollToBottom(in: collectionView)
         }
 
-        func scrollToBottomIfNeeded(in collectionView: UICollectionView) {
+        func scheduleScrollToBottom(in collectionView: UICollectionView) {
             guard !hasScrolledToBottom,
                   let count = fetchResult?.count, count > 0,
                   collectionView.bounds.height > 0,
                   lastWidth > 0 else { return }
             hasScrolledToBottom = true
-            collectionView.layoutIfNeeded()
             let lastIndex = IndexPath(item: count - 1, section: 0)
-            collectionView.scrollToItem(at: lastIndex, at: .bottom, animated: false)
+            DispatchQueue.main.async { [weak collectionView] in
+                guard let collectionView,
+                      collectionView.numberOfItems(inSection: 0) > lastIndex.item else { return }
+                collectionView.scrollToItem(at: lastIndex, at: .bottom, animated: false)
+            }
         }
 
         func updateVisibleSelection(in collectionView: UICollectionView) {
@@ -114,7 +132,7 @@ struct PhotoCollectionGridView: UIViewRepresentable {
             guard let cell = rawCell as? PhotoGridCell, let fetchResult else { return rawCell }
             let asset = fetchResult.object(at: indexPath.item)
             let state: Bool? = selection.isSelecting ? selection.isSelected(asset.localIdentifier) : nil
-            cell.configure(with: asset, pixelSide: thumbnailPixelSide, selection: state)
+            cell.configure(with: asset, loader: loader, pixelSide: thumbnailPixelSide, selection: state)
             return cell
         }
 
@@ -131,24 +149,28 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
             guard let fetchResult else { return }
             let assets = indexPaths.compactMap { $0.item < fetchResult.count ? fetchResult.object(at: $0.item) : nil }
-            ThumbnailLoader.shared.startCaching(assets: assets, side: thumbnailPixelSide)
+            loader.startCaching(assets: assets, side: thumbnailPixelSide)
         }
 
         func collectionView(_ collectionView: UICollectionView, cancelPrefetchingForItemsAt indexPaths: [IndexPath]) {
             guard let fetchResult else { return }
             let assets = indexPaths.compactMap { $0.item < fetchResult.count ? fetchResult.object(at: $0.item) : nil }
-            ThumbnailLoader.shared.stopCaching(assets: assets, side: thumbnailPixelSide)
+            loader.stopCaching(assets: assets, side: thumbnailPixelSide)
         }
     }
 }
 
-/// Collection view subclass that notifies the coordinator when its bounds settle so item size and
-/// initial scroll-to-bottom run with zero layout stutter.
+/// Collection view subclass that notifies the coordinator when bounds or window scale settle.
 private final class PhotoGridCollectionView: UICollectionView {
     var onLayoutChange: ((UICollectionView) -> Void)?
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        onLayoutChange?(self)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
         onLayoutChange?(self)
     }
 }
@@ -162,6 +184,7 @@ private final class PhotoGridCell: UICollectionViewCell {
 
     private let imageView = UIImageView()
     private let badgeView = UIImageView()
+    private weak var activeLoader: ThumbnailLoader?
     private var requestID: PHImageRequestID = PHInvalidImageRequestID
     private var representedAssetID: String?
 
@@ -201,7 +224,7 @@ private final class PhotoGridCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        ThumbnailLoader.shared.cancel(requestID)
+        activeLoader?.cancel(requestID)
         requestID = PHInvalidImageRequestID
         representedAssetID = nil
         imageView.image = nil
@@ -209,18 +232,19 @@ private final class PhotoGridCell: UICollectionViewCell {
         imageView.alpha = 1
     }
 
-    func configure(with asset: PHAsset, pixelSide: CGFloat, selection: Bool?) {
+    func configure(with asset: PHAsset, loader: ThumbnailLoader, pixelSide: CGFloat, selection: Bool?) {
         let assetID = asset.localIdentifier
+        activeLoader = loader
         if representedAssetID != assetID {
-            ThumbnailLoader.shared.cancel(requestID)
+            loader.cancel(requestID)
             requestID = PHInvalidImageRequestID
             representedAssetID = assetID
             let roundedSide = Int(pixelSide.rounded())
-            if let hit = ThumbnailLoader.shared.cachedImage(for: asset, pixelSide: roundedSide) {
+            if let hit = loader.cachedImage(for: asset, pixelSide: roundedSide) {
                 imageView.image = hit
             } else {
                 imageView.image = nil
-                requestID = ThumbnailLoader.shared.load(asset, side: pixelSide) { [weak self] image in
+                requestID = loader.load(asset, side: pixelSide) { [weak self] image in
                     guard let self, self.representedAssetID == assetID else { return }
                     self.imageView.image = image
                 }
@@ -233,7 +257,7 @@ private final class PhotoGridCell: UICollectionViewCell {
         guard let selected = selection else {
             badgeView.isHidden = true
             imageView.alpha = 1
-            accessibilityLabel = nil
+            accessibilityLabel = NSLocalizedString("Photo", comment: "")
             accessibilityTraits = .button
             return
         }
@@ -242,13 +266,13 @@ private final class PhotoGridCell: UICollectionViewCell {
             let config = UIImage.SymbolConfiguration(paletteColors: [.white, tintColor])
             badgeView.image = Self.checkedImage?.applyingSymbolConfiguration(config)
             imageView.alpha = 0.8
-            accessibilityLabel = "Selected"
+            accessibilityLabel = NSLocalizedString("Selected", comment: "")
             accessibilityTraits = [.button, .selected]
         } else {
             badgeView.image = Self.uncheckedImage
             badgeView.tintColor = UIColor.white.withAlphaComponent(0.85)
             imageView.alpha = 1
-            accessibilityLabel = "Circle"
+            accessibilityLabel = NSLocalizedString("Photo", comment: "")
             accessibilityTraits = .button
         }
     }

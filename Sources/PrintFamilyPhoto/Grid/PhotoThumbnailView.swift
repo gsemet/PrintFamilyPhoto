@@ -1,11 +1,10 @@
 import Photos
 import SwiftUI
 
-/// A square thumbnail cropped to fill. `isSelected` is nil outside Select mode.
+/// Square cover thumbnail used by Collections cards; adapts to the environment's display scale.
 struct PhotoThumbnailView: View {
     let asset: PHAsset
-    let isSelected: Bool?
-
+    @Environment(\.displayScale) private var displayScale
     @State private var image: UIImage?
     @State private var request: PHImageRequestID?
 
@@ -20,24 +19,12 @@ struct PhotoThumbnailView: View {
                 }
             }
             .clipped()
-            .overlay(alignment: .bottomTrailing) {
-                if let isSelected {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
-                        .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.8), Color.accentColor)
-                        .shadow(radius: 1)
-                        .padding(4)
-                }
+            .task(id: asset.localIdentifier) {
+                stop()
+                let side = 200 * max(1, displayScale)
+                request = ThumbnailLoader.shared.load(asset, side: side) { image = $0 }
             }
-            .opacity(isSelected == true ? 0.8 : 1)
-            .onAppear(perform: start)
             .onDisappear(perform: stop)
-    }
-
-    private func start() {
-        guard image == nil else { return }
-        let side = 200 * UIScreen.main.scale
-        request = ThumbnailLoader.shared.load(asset, side: side) { image = $0 }
     }
 
     private func stop() {

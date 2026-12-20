@@ -11,11 +11,11 @@ final class PrintPreviewModel: ObservableObject {
         didSet { dateSettings.save(to: defaults) }
     }
 
-    private let loader: () async -> [PrintPage]
+    private let loader: @MainActor () async -> [PrintPage]
     private let defaults: UserDefaults
 
     /// `loader` produces the pages (from the photo library in the app, from shared files in the extension).
-    init(defaults: UserDefaults = .standard, loader: @escaping () async -> [PrintPage]) {
+    init(defaults: UserDefaults = .standard, loader: @escaping @MainActor () async -> [PrintPage]) {
         self.defaults = defaults
         self.format = PaperFormat.loadDefault(from: defaults)
         self.dateSettings = DateStampSettings.load(from: defaults)

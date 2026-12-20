@@ -23,3 +23,12 @@
 "Short" = "قصير";
 "ISO" = "ISO";
 "Sent to printer" = "تم الإرسال إلى الطابعة";
+"No Photos" = "لا توجد صور";
+"Limited photo access" = "وصول محدود إلى الصور";
+"Manage" = "إدارة";
+"Album" = "ألبوم";
+"Photo" = "صورة";
+"Selected" = "محددة";
+"Vertical position" = "الموضع العمودي";
+"Alignment" = "المحاذاة";
+"Date style %lld" = "نمط التاريخ %lld";

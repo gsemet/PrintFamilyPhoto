@@ -7,6 +7,7 @@ struct PrintPreviewView: View {
     @StateObject private var printer = AirPrintPresenter()
     @State private var currentIndex = 0
     @State private var printBanner: String?
+    @State private var bannerTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     private let onDone: (() -> Void)?
     private weak var hostController: UIViewController?
@@ -69,6 +70,7 @@ struct PrintPreviewView: View {
                 }
             }
             .task { await model.load() }
+            .onDisappear { bannerTask?.cancel() }
         }
     }
 
@@ -76,6 +78,9 @@ struct PrintPreviewView: View {
     private var content: some View {
         if model.isLoading {
             ProgressView().frame(maxHeight: .infinity)
+        } else if model.pages.isEmpty {
+            ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle.angled")
+                .frame(maxHeight: .infinity)
         } else {
             TabView(selection: $currentIndex) {
                 ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
@@ -97,9 +102,11 @@ struct PrintPreviewView: View {
         ) { completed, error in
             guard completed, error == nil else { return }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            bannerTask?.cancel()
             withAnimation { printBanner = "Sent to printer" }
-            Task { @MainActor in
+            bannerTask = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled else { return }
                 withAnimation { printBanner = nil }
             }
         }
@@ -119,12 +126,14 @@ private struct DateOptionsBar: View {
             .pickerStyle(.segmented)
             .frame(width: 72)
 
+            // Keep physical left/center/right order consistent in RTL locales (e.g. Arabic).
             Picker("Alignment", selection: $settings.horizontalAlignment) {
                 Image(systemName: "text.alignleft").tag(DateHorizontalAlignment.leading)
                 Image(systemName: "text.aligncenter").tag(DateHorizontalAlignment.center)
                 Image(systemName: "text.alignright").tag(DateHorizontalAlignment.trailing)
             }
             .pickerStyle(.segmented)
+            .environment(\.layoutDirection, .leftToRight)
             .frame(width: 102)
 
             Spacer(minLength: 0)
@@ -137,6 +146,8 @@ private struct DateOptionsBar: View {
                     Text("\(settings.style.number)")
                 }
                 .font(.caption.weight(.semibold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
                 .background(Color(.secondarySystemFill), in: Capsule())
@@ -149,6 +160,8 @@ private struct DateOptionsBar: View {
             } label: {
                 Text(LocalizedStringKey(settings.dateFormat.labelKey))
                     .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                     .background(Color(.secondarySystemFill), in: Capsule())
@@ -175,19 +188,45 @@ private struct DateOptionsBar: View {
     }
 }
 
+/// Bounded in-memory cache of rendered preview pages so swiping is instant and memory stays low.
+@MainActor
+private enum PreviewBitmapCache {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let store = NSCache<NSString, UIImage>()
+        store.countLimit = 12
+        store.totalCostLimit = 48 * 1024 * 1024
+        return store
+    }()
+
+    static func image(for key: PreviewRenderKey) -> UIImage? {
+        cache.object(forKey: key.cacheKey)
+    }
+
+    static func store(_ image: UIImage, for key: PreviewRenderKey) {
+        let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+        cache.setObject(image, forKey: key.cacheKey, cost: cost)
+    }
+}
+
 /// Key identifying one rendered preview bitmap so off-screen TabView pages never display stale settings.
-private struct PreviewRenderKey: Equatable {
+private struct PreviewRenderKey: Equatable, Sendable {
     let pageID: String
     let format: PaperFormat
     let settings: DateStampSettings
+
+    var cacheKey: NSString {
+        "\(pageID)|\(format.rawValue)|\(settings.verticalPosition.rawValue)|"
+            + "\(settings.horizontalAlignment.rawValue)|\(settings.dateFormat.rawValue)|"
+            + "\(settings.includeTime)|\(settings.style.rawValue)" as NSString
+    }
 }
 
-/// A page drawn with the same `PrintPageDrawer` as the printed one, scaled to fit the screen.
+/// A page drawn asynchronously off the main thread with the same `PrintPageDrawer` as the printed one.
 private struct PagePreview: View {
     let page: PrintPage
     let format: PaperFormat
     let settings: DateStampSettings
-    @State private var cached: (key: PreviewRenderKey, image: UIImage)?
+    @State private var displayedImage: UIImage?
 
     private var pageSize: CGSize { format.size(for: page.image.size) }
     private var renderKey: PreviewRenderKey {
@@ -196,29 +235,44 @@ private struct PagePreview: View {
 
     var body: some View {
         let key = renderKey
-        let image = cached.flatMap { $0.key == key ? $0.image : nil } ?? render()
+        let image = PreviewBitmapCache.image(for: key) ?? displayedImage
         GeometryReader { proxy in
             let scale = min(proxy.size.width / pageSize.width, proxy.size.height / pageSize.height)
-            Image(uiImage: image)
-                .resizable()
-                .frame(width: pageSize.width * scale, height: pageSize.height * scale)
-                .shadow(radius: 3)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel(page.formattedDate(using: settings) ?? "")
+            ZStack {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .frame(width: pageSize.width * scale, height: pageSize.height * scale)
+                        .shadow(radius: 3)
+                } else {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color(.secondarySystemBackground))
+                        .frame(width: pageSize.width * scale, height: pageSize.height * scale)
+                        .overlay { ProgressView() }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityLabel(page.formattedDate(using: settings) ?? "")
         }
         .task(id: key) {
-            if cached?.key != key {
-                cached = (key, render())
+            if let hit = PreviewBitmapCache.image(for: key) {
+                displayedImage = hit
+                return
             }
+            let targetPage = page
+            let targetSize = pageSize
+            let targetSettings = settings
+            let rendered = await Task.detached(priority: .userInitiated) {
+                PrintPageDrawer.renderImage(
+                    page: targetPage,
+                    pageSize: targetSize,
+                    settings: targetSettings,
+                    scale: PrintPageDrawer.previewScale(for: targetSize)
+                )
+            }.value
+            guard !Task.isCancelled else { return }
+            PreviewBitmapCache.store(rendered, for: key)
+            displayedImage = rendered
         }
-    }
-
-    private func render() -> UIImage {
-        PrintPageDrawer.renderImage(
-            page: page,
-            pageSize: pageSize,
-            settings: settings,
-            scale: PrintPageDrawer.previewScale(for: pageSize)
-        )
     }
 }

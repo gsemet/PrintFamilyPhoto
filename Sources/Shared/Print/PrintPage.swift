@@ -3,7 +3,7 @@ import ImageIO
 import UIKit
 
 /// One page to print: a photo and its capture/creation date.
-struct PrintPage: Identifiable {
+struct PrintPage: Identifiable, Sendable {
     let id: String
     let image: UIImage
     let date: Date?

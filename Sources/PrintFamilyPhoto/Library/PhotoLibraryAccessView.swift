@@ -12,8 +12,11 @@ struct PhotoLibraryAccessView: View {
                 ProgressView("Waiting for photo access")
             case .explanation:
                 AccessExplanationView()
-            case .grid, .limitedGrid:
-                LibraryTabView()
+            case .grid:
+                LibraryTabView(isLimitedAccess: false)
+                    .id(model.status)
+            case .limitedGrid:
+                LibraryTabView(isLimitedAccess: true)
                     .id(model.status)
             }
         }

@@ -33,7 +33,9 @@ struct PhotoCollectionsView: View {
             .navigationDestination(for: PhotoCollectionItem.self) { item in
                 PhotoGridContentView(collection: item.collection, defaultTitle: item.title)
             }
-            .onAppear { model.reload() }
+            .task {
+                if model.isLoading { model.reload() }
+            }
         }
     }
 
@@ -59,7 +61,7 @@ private struct CollectionCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            PhotoThumbnailView(asset: item.coverAsset, isSelected: nil)
+            PhotoThumbnailView(asset: item.coverAsset)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             Text(item.title)
                 .font(.subheadline.weight(.medium))
