@@ -16,7 +16,9 @@ just longgate   # lint, then build and unit tests on the iOS Simulator
 1. Work on a branch.
 2. Add or update a unit test with each behaviour change.
 3. Run `just lint` after each change and `just longgate` before the pull request; both must be green.
-4. Commit with a short imperative subject (`Add photo picker`).
+4. Commit using Conventional Commits following `.github/guidelines/git-commit-message.guidelines.md`
+   (for example, `feat(grid): add photo picker`).
+5. Prepare pull requests following `.github/guidelines/pull-mergerequest.guidelines.md`.
 
 ## iOS conventions
 

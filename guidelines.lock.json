@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "manager": "ai-guidelines",
+  "lock_format": "ai-guidelines",
+  "lock_format_version": 1,
+  "manager_version": "0.1.0",
+  "generated_at": "2026-12-20T14:50:37Z",
+  "guidelines": [
+    {
+      "expression": "gsemet/ai-guidelines-registry",
+      "name": "Git_Commit_Message",
+      "source": "https://github.com/gsemet/ai-guidelines-registry/SWE/Git/Git_Commit_Message",
+      "source_type": "github",
+      "path": "SWE/Git/Git_Commit_Message",
+      "reference_kind": "branch",
+      "commit": "6555888bf55c82cbe085c57f56bf7de3a0d041b2",
+      "captured_at": "2026-12-20T14:50:37Z",
+      "target_path": ".github/guidelines",
+      "files": [
+        {
+          "source_path": "git-commit-message.guidelines.md",
+          "target_path": ".github/guidelines/git-commit-message.guidelines.md",
+          "sha256": "b1845de3e9a205b532db208a68c59f2e6ec1579b52675ba0c2ce2824183db9c1"
+        }
+      ]
+    },
+    {
+      "expression": "gsemet/ai-guidelines-registry",
+      "name": "Pull_Request",
+      "source": "https://github.com/gsemet/ai-guidelines-registry/SWE/GitHub/Pull_Request",
+      "source_type": "github",
+      "requested_ref": "feat/github-pull-request-guideline",
+      "path": "SWE/GitHub/Pull_Request",
+      "reference_kind": "branch",
+      "resolved_ref": "feat/github-pull-request-guideline",
+      "commit": "36a5ff658987e91cd6a2fac3809dc451bfa446e3",
+      "captured_at": "2026-12-20T14:50:37Z",
+      "target_path": ".github/guidelines",
+      "files": [
+        {
+          "source_path": "pull-mergerequest.guidelines.md",
+          "target_path": ".github/guidelines/pull-mergerequest.guidelines.md",
+          "sha256": "58d62eb4afdd633b90bdfc1428eac321e5f96e7dac0df039c40e63deda22ef94"
+        }
+      ]
+    }
+  ]
+}

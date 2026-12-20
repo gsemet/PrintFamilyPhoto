@@ -37,5 +37,9 @@ test-tsan: generate
     DEST="$(just sim-destination)"; \
     xcodebuild test -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto -destination "$DEST" -enableThreadSanitizer YES CODE_SIGNING_ALLOWED=NO
 
+# Update project-managed guidelines from their registry
+update-guidelines:
+    uvx --config-file uv.toml --from ai-guidelines guidelines update
+
 # Fast gate: `just lint`. Long gate: `just longgate` (assets, lint, tests and device Release build).
 longgate: check-assets lint test build-device
