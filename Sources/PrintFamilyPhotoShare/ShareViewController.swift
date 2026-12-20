@@ -8,7 +8,9 @@ final class ShareViewController: UIViewController {
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
         let root = PrintPreviewView(
             model: PrintPreviewModel { await SharedPhotoLoader.pages(from: providers) },
-            onDone: { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) })
+            hostController: self,
+            onDone: { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
+        )
         let host = UIHostingController(rootView: root)
         addChild(host)
         host.view.frame = view.bounds
