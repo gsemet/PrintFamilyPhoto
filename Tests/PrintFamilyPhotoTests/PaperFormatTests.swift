@@ -19,4 +19,11 @@ final class PaperFormatTests: XCTestCase {
         XCTAssertEqual(PaperFormat.a4Paper.size.width, 595.28, accuracy: 0.01)
         XCTAssertEqual(PaperFormat.a4Paper.size.height, 841.89, accuracy: 0.01)
     }
+
+    func testSizeMatchesPhotoOrientation() {
+        let landscape = PaperFormat.tenByFifteen.size(for: CGSize(width: 4000, height: 3000))
+        XCTAssertEqual(landscape, CGSize(width: 432, height: 288))
+        let portrait = PaperFormat.tenByFifteen.size(for: CGSize(width: 3000, height: 4000))
+        XCTAssertEqual(portrait, CGSize(width: 288, height: 432))
+    }
 }

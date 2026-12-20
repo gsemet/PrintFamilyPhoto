@@ -7,12 +7,44 @@ enum PrintDate {
         capture ?? creation
     }
 
-    /// A long date with no time, in the given locale. `nil` when the photo has no date.
-    static func text(capture: Date?, creation: Date?, locale: Locale,
-                     timeZone: TimeZone = .current) -> String? {
+    /// Formats a photo date using the requested display format and optional time.
+    static func text(
+        capture: Date?,
+        creation: Date?,
+        format: DateDisplayFormat = .long,
+        includeTime: Bool = false,
+        locale: Locale,
+        timeZone: TimeZone = .current
+    ) -> String? {
         guard let date = chosen(capture: capture, creation: creation) else { return nil }
-        let style = Date.FormatStyle(date: .long, time: .omitted, locale: locale, timeZone: timeZone)
-        return date.formatted(style)
+        return text(date: date, format: format, includeTime: includeTime, locale: locale, timeZone: timeZone)
+    }
+
+    /// Formats a resolved date using either the localized long style or ISO (`yyyy/MM/dd`).
+    static func text(
+        date: Date?,
+        format: DateDisplayFormat = .long,
+        includeTime: Bool = false,
+        locale: Locale,
+        timeZone: TimeZone = .current
+    ) -> String? {
+        guard let date else { return nil }
+        switch format {
+        case .long:
+            let timeStyle: Date.FormatStyle.TimeStyle = includeTime ? .shortened : .omitted
+            let style = Date.FormatStyle(date: .long, time: timeStyle, locale: locale, timeZone: timeZone)
+            return date.formatted(style)
+        case .short:
+            let timeStyle: Date.FormatStyle.TimeStyle = includeTime ? .shortened : .omitted
+            let style = Date.FormatStyle(date: .numeric, time: timeStyle, locale: locale, timeZone: timeZone)
+            return date.formatted(style)
+        case .iso:
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = timeZone
+            formatter.dateFormat = includeTime ? "yyyy/MM/dd HH:mm" : "yyyy/MM/dd"
+            return formatter.string(from: date)
+        }
     }
 }
 
@@ -33,6 +65,12 @@ protocol CaptureDateReading {
 }
 
 extension PrintDate {
+    /// Resolves the chosen date for a photo: EXIF capture date from `reader`, else `creation`.
+    static func resolvedDate(reader: CaptureDateReading, creation: Date?) async -> Date? {
+        let capture = await reader.captureDate()
+        return chosen(capture: capture, creation: creation)
+    }
+
     /// The date text for a photo: EXIF capture date from `reader`, else `creation`.
     static func text(reader: CaptureDateReading, creation: Date?, locale: Locale,
                      timeZone: TimeZone = .current) async -> String? {

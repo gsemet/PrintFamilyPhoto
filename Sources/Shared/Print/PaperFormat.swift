@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// The paper formats the user can print on. Sizes are in points (1 in = 72 pt).
 enum PaperFormat: String, CaseIterable, Identifiable {
@@ -34,5 +35,21 @@ enum PaperFormat: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Paper size oriented to match `photoSize` (landscape for landscape photos, portrait otherwise).
+    func size(for photoSize: CGSize) -> CGSize {
+        guard photoSize.width > photoSize.height else { return size }
+        return CGSize(width: size.height, height: size.width)
+    }
+
     static func pt(_ centimeters: CGFloat) -> CGFloat { centimeters * 72 / 2.54 }
+
+    private static let defaultsKey = "pfp.paper.format"
+
+    static func loadDefault(from defaults: UserDefaults = .standard) -> PaperFormat {
+        defaults.string(forKey: defaultsKey).flatMap(PaperFormat.init(rawValue:)) ?? .tenByFifteen
+    }
+
+    func saveAsDefault(to defaults: UserDefaults = .standard) {
+        defaults.set(rawValue, forKey: Self.defaultsKey)
+    }
 }
