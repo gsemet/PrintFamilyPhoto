@@ -53,4 +53,11 @@ final class PrintDateTests: XCTestCase {
         XCTAssertEqual(date, capture)
         XCTAssertNil(ExifDateParser.parse("not a date", timeZone: utc))
     }
+
+    func testMonthYearFormattingForGridHeader() {
+        XCTAssertEqual(PrintDate.monthYear(for: capture, locale: Locale(identifier: "fr_FR"), timeZone: utc),
+                       "Décembre 2025")
+        XCTAssertEqual(PrintDate.monthYear(for: capture, locale: Locale(identifier: "en_US"), timeZone: utc),
+                       "December 2025")
+    }
 }

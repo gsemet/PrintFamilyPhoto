@@ -46,6 +46,15 @@ enum PrintDate {
             return formatter.string(from: date)
         }
     }
+
+    /// Month and year label for the floating grid scroll indicator (e.g. "December 2026" / "décembre 2026").
+    static func monthYear(for date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        let style = Date.FormatStyle(locale: locale, timeZone: timeZone)
+            .month(.wide)
+            .year()
+        let formatted = date.formatted(style)
+        return formatted.prefix(1).uppercased(with: locale) + formatted.dropFirst()
+    }
 }
 
 /// Parses the EXIF `DateTimeOriginal` string ("2026:12:19 14:30:00").

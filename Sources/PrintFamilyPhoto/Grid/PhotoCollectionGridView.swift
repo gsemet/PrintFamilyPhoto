@@ -9,9 +9,10 @@ struct PhotoCollectionGridView: UIViewRepresentable {
     let selection: PhotoSelection
     let onOpen: (PhotoItem) -> Void
     let onToggle: (String) -> Void
+    let onVisibleDateChange: (String?) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onOpen: onOpen, onToggle: onToggle)
+        Coordinator(onOpen: onOpen, onToggle: onToggle, onVisibleDateChange: onVisibleDateChange)
     }
 
     func makeUIView(context: Context) -> UICollectionView {
@@ -32,6 +33,7 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.onOpen = onOpen
         coordinator.onToggle = onToggle
+        coordinator.onVisibleDateChange = onVisibleDateChange
 
         let resultChanged = coordinator.fetchResult !== fetchResult
         let selectionChanged = coordinator.selection != selection
@@ -74,14 +76,21 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         var selection = PhotoSelection()
         var onOpen: (PhotoItem) -> Void
         var onToggle: (String) -> Void
+        var onVisibleDateChange: (String?) -> Void
         var hasScrolledToBottom = false
         private var lastWidth: CGFloat = 0
         private var lastScale: CGFloat = 0
         private var thumbnailPixelSide: CGFloat = 360
+        private var lastDateLabel: String?
 
-        init(onOpen: @escaping (PhotoItem) -> Void, onToggle: @escaping (String) -> Void) {
+        init(
+            onOpen: @escaping (PhotoItem) -> Void,
+            onToggle: @escaping (String) -> Void,
+            onVisibleDateChange: @escaping (String?) -> Void
+        ) {
             self.onOpen = onOpen
             self.onToggle = onToggle
+            self.onVisibleDateChange = onVisibleDateChange
         }
 
         func handleLayoutChange(in collectionView: UICollectionView) {
@@ -104,11 +113,40 @@ struct PhotoCollectionGridView: UIViewRepresentable {
                   lastWidth > 0 else { return }
             hasScrolledToBottom = true
             let lastIndex = IndexPath(item: count - 1, section: 0)
-            DispatchQueue.main.async { [weak collectionView] in
-                guard let collectionView,
+            DispatchQueue.main.async { [weak self, weak collectionView] in
+                guard let self, let collectionView,
                       collectionView.numberOfItems(inSection: 0) > lastIndex.item else { return }
                 collectionView.scrollToItem(at: lastIndex, at: .bottom, animated: false)
+                self.updateVisibleDate(in: collectionView)
             }
+        }
+
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            guard let collectionView = scrollView as? UICollectionView else { return }
+            updateVisibleDate(in: collectionView)
+        }
+
+        private func updateVisibleDate(in collectionView: UICollectionView) {
+            guard let fetchResult, fetchResult.count > 0 else {
+                publishDateLabel(nil)
+                return
+            }
+            let visible = collectionView.indexPathsForVisibleItems
+            let anchorIndex: Int
+            if let top = visible.min() {
+                anchorIndex = top.item
+            } else {
+                anchorIndex = fetchResult.count - 1
+            }
+            guard anchorIndex < fetchResult.count,
+                  let date = fetchResult.object(at: anchorIndex).creationDate else { return }
+            publishDateLabel(PrintDate.monthYear(for: date))
+        }
+
+        private func publishDateLabel(_ label: String?) {
+            guard label != lastDateLabel else { return }
+            lastDateLabel = label
+            onVisibleDateChange(label)
         }
 
         func updateVisibleSelection(in collectionView: UICollectionView) {
