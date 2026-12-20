@@ -13,7 +13,7 @@ struct PhotoLibraryAccessView: View {
             case .explanation:
                 AccessExplanationView()
             case .grid, .limitedGrid:
-                PhotoGridView()
+                LibraryTabView()
                     .id(model.status)
             }
         }
