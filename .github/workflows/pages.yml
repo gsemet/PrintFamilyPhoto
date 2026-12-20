@@ -1,0 +1,88 @@
+name: Pages
+
+# Runs unit tests and a comprehensive iOS Simulator UI verification suite, then publishes
+# the interactive test report, screenshots, demo videos and Privacy Policy to GitHub Pages.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-pages:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: brew install xcodegen just
+      - name: Check assets, localizations and privacy
+        run: just check-assets
+      - name: Generate project
+        run: just generate
+      - name: Boot iOS Simulator and seed sample photos
+        id: sim
+        run: |
+          udid="$(scripts/simulator-fixture.sh)"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Run unit tests
+        run: |
+          rm -rf build/unit.xcresult
+          xcodebuild test \
+            -project PrintFamilyPhoto.xcodeproj \
+            -scheme PrintFamilyPhoto \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/pages-dd \
+            -resultBundlePath build/unit.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Run automated iOS Simulator UI verification suite
+        run: |
+          rm -rf build/ui.xcresult
+          xcodebuild build-for-testing \
+            -project PrintFamilyPhoto.xcodeproj \
+            -scheme PrintFamilyPhotoUITests \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/pages-dd \
+            CODE_SIGNING_ALLOWED=NO
+          xcrun simctl install "${{ steps.sim.outputs.udid }}" \
+            build/pages-dd/Build/Products/Debug-iphonesimulator/PrintFamilyPhoto.app
+          xcrun simctl privacy "${{ steps.sim.outputs.udid }}" grant photos net.xeberon.PrintFamilyPhoto
+          xcodebuild test-without-building \
+            -project PrintFamilyPhoto.xcodeproj \
+            -scheme PrintFamilyPhotoUITests \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/pages-dd \
+            -only-testing:PrintFamilyPhotoUITests/ScreenshotTests \
+            -resultBundlePath build/ui.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Generate static GitHub Pages report
+        run: |
+          python3 scripts/build-pages.py \
+            --out build/pages \
+            --unit-xcresult build/unit.xcresult \
+            --ui-xcresult build/ui.xcresult \
+            --sha "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages
+
+  deploy:
+    needs: build-pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

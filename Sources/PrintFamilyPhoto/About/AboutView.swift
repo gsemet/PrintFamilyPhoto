@@ -5,7 +5,7 @@ struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
 
     private static let privacyPolicyURL = URL(
-        string: "https://github.com/gsemet/PrintFamilyPhoto/blob/main/PRIVACY.md"
+        string: "https://gsemet.github.io/PrintFamilyPhoto/privacy.html"
     )
     private static let supportURL = URL(
         string: "https://github.com/gsemet/PrintFamilyPhoto/issues"
