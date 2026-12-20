@@ -6,7 +6,7 @@ set -euo pipefail
 
 out="${1:-build/screenshots}"
 bundle_id="com.example.PrintFamilyPhoto"
-rm -rf build/*-raw build/*.xcresult "$out"
+rm -rf build/*-raw build/*.xcresult build/debug "$out"
 mkdir -p "$out"
 
 udid="$(scripts/simulator-fixture.sh)"
@@ -31,7 +31,6 @@ run_tests screenshots-raw -only-testing:PrintFamilyPhotoUITests/ScreenshotTests 
 # One screen recording per use case; the recorder is stopped with SIGINT so the file is finalised.
 record() { # $1 = video name, $2 = test name, $3 = marker prefix (a or b)
   rm -rf /tmp/pfp-markers
-  local began; began="$(python3 -c 'import time; print(time.time())')"
   xcrun simctl io "$udid" recordVideo --codec h264 --force "build/$1-raw.mp4" &
   local recorder=$!
   sleep 2
@@ -40,41 +39,63 @@ record() { # $1 = video name, $2 = test name, $3 = marker prefix (a or b)
   sleep 1
   kill -INT "$recorder"
   wait "$recorder" || true
+  # The recording starts a little after the recorder is launched: take its start as the stop time
+  # minus its duration, so the test's marks line up with the video.
+  local stopped; stopped="$(python3 -c 'import time; print(time.time())')"
+  local length; length="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "build/$1-raw.mp4")"
+  local began; began="$(python3 -c "print($stopped - $length)")"
   trim_video "build/$1-raw.mp4" "$out/$1.mp4" "$began" "$3"
   return "$status"
 }
 
-# Cuts the recording to the part between the test's start and end marks (one second of margin),
+# Cuts the recording to the part between the test's start and end marks (a margin of a fraction of a second),
 # then shrinks it: a short 540 px wide clip is enough for a pull request.
 trim_video() { # $1 = raw video, $2 = output, $3 = recording start time, $4 = marker prefix
   local start end
   start="$(python3 - "$3" "/tmp/pfp-markers/$4.start" <<'PY'
 import os, sys
 began, path = float(sys.argv[1]), sys.argv[2]
-print(max(0.0, float(open(path).read()) - began - 1.0) if os.path.exists(path) else 0.0)
+print(max(0.0, float(open(path).read()) - began - 0.3) if os.path.exists(path) else 0.0)
 PY
 )"
   end="$(python3 - "$3" "/tmp/pfp-markers/$4.end" <<'PY'
 import os, sys
 began, path = float(sys.argv[1]), sys.argv[2]
-print(float(open(path).read()) - began + 1.0 if os.path.exists(path) else 0)
+print(float(open(path).read()) - began + 0.2 if os.path.exists(path) else 0)
 PY
 )"
   local to=(); [ "$end" != "0" ] && to=(-to "$end")
-  ffmpeg -y -loglevel error -ss "$start" ${to[@]+"${to[@]}"} -i "$1" -an -vf "scale=540:-2,fps=30" \
+  # A test can mark a stretch where nothing moves (the share sheet waiting for the extension) with
+  # <prefix>.cutfrom and <prefix>.cutto; all of it but a short margin is cut out.
+  local cut
+  cut="$(python3 - "$3" "$start" "/tmp/pfp-markers/$4" <<'PY'
+import os, sys
+began, start, prefix = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3]
+if os.path.exists(prefix + ".cutfrom") and os.path.exists(prefix + ".cutto"):
+    a = float(open(prefix + ".cutfrom").read()) - began - start + 0.8
+    b = float(open(prefix + ".cutto").read()) - began - start - 0.3
+    print(f"select='not(between(t,{a:.2f},{b:.2f}))',setpts=N/30/TB," if b > a else "")
+PY
+)"
+  ffmpeg -y -loglevel error -ss "$start" ${to[@]+"${to[@]}"} -i "$1" -an \
+    -vf "fps=30,${cut}scale=540:-2" \
     -c:v libx264 -crf 28 -preset veryfast -pix_fmt yuv420p -movflags +faststart "$2"
+  # An animated GIF (360 px wide, 10 frames per second) is what a pull request comment can show inline.
+  ffmpeg -y -loglevel error -i "$2" \
+    -vf "fps=10,scale=360:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=5" \
+    "${2%.mp4}.gif"
 }
 demo_status=0
 record demo-a-print-from-app testDemoPrintFromApp a || demo_status=$?
 record demo-b-share-from-photos testDemoShareFromPhotos b || demo_status=$?
 
-for raw in screenshots-raw demo-b-share-from-photos-raw; do
+for raw in screenshots-raw demo-a-print-from-app-raw demo-b-share-from-photos-raw; do
   xcrun xcresulttool export attachments --path "build/$raw.xcresult" --output-path "build/$raw"
 done
 python3 - "$out" <<'PY'
 import json, pathlib, re, shutil, sys
 out = pathlib.Path(sys.argv[1])
-for folder in ("screenshots-raw", "demo-b-share-from-photos-raw"):
+for folder in ("screenshots-raw", "demo-a-print-from-app-raw", "demo-b-share-from-photos-raw"):
     raw = pathlib.Path("build") / folder
     for test in json.loads((raw / "manifest.json").read_text()):
         for att in test.get("attachments", []):
@@ -82,8 +103,8 @@ for folder in ("screenshots-raw", "demo-b-share-from-photos-raw"):
             stem = name.split("_")[0]
             source = raw / att["exportedFileName"]
             if name.startswith("App UI hierarchy"):
-                # Kept for diagnosis when a UI test cannot find an element.
-                debug = out / "debug"
+                # Kept for diagnosis, outside the published folder: a dump can show local paths.
+                debug = pathlib.Path("build") / "debug"
                 debug.mkdir(exist_ok=True)
                 shutil.copy(source, debug / f"hierarchy-{len(list(debug.iterdir())) + 1}.txt")
                 continue
@@ -92,5 +113,8 @@ for folder in ("screenshots-raw", "demo-b-share-from-photos-raw"):
             shutil.copy(source, out / f"{stem}.png")
             print("screenshot", stem)
 PY
-ls -l "$out"
+# Half-size PNGs (600 px wide) keep each file small enough for a pull request comment.
+for png in "$out"/*.png; do sips --resampleWidth 600 "$png" >/dev/null; done
+# Only the PNG, GIF and MP4 files made by the tests are in $out. Names and sizes, nothing else.
+find "$out" -type f -exec stat -f "%z bytes  %N" {} + | sed "s|$out/||"
 [ "$shots_status" -eq 0 ] && [ "$demo_status" -eq 0 ] || exit 1
