@@ -82,4 +82,18 @@ final class PrintLayoutTests: XCTestCase {
         XCTAssertEqual(rendered.size, landscapePage)
         XCTAssertNotNil(rendered.cgImage)
     }
+
+    func testPreviewScaleCapsTheLongestSideInPixels() {
+        let page = CGSize(width: 432, height: 288)
+        XCTAssertEqual(PrintPageDrawer.previewScale(for: page, maxPixelSide: 864), 2, accuracy: 0.001)
+    }
+
+    func testPreviewScaleNeverExceedsPrintScale() {
+        let small = CGSize(width: 100, height: 50)
+        XCTAssertEqual(PrintPageDrawer.previewScale(for: small), PrintPageDrawer.printScale, accuracy: 0.001)
+    }
+
+    func testPreviewScaleOfEmptyPageIsOne() {
+        XCTAssertEqual(PrintPageDrawer.previewScale(for: .zero), 1)
+    }
 }
