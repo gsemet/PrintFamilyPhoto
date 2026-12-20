@@ -1,0 +1,11 @@
+// Copy this file to LocalSigning.xcconfig (git-ignored) to sign local Xcode archives
+// without committing your Apple Developer Team ID or personal bundle identifier.
+//
+// Usage:
+//   xcodebuild archive -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto \
+//     -xcconfig LocalSigning.xcconfig -archivePath build/PrintFamilyPhoto.xcarchive
+
+DEVELOPMENT_TEAM = YOUR_TEAM_ID_HERE
+CODE_SIGN_STYLE = Automatic
+// Optional: override bundle ID prefix locally if needed
+// PRODUCT_BUNDLE_IDENTIFIER = net.xeberon.PrintFamilyPhoto
