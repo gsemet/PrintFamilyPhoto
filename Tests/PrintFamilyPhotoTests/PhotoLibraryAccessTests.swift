@@ -1,6 +1,7 @@
 import XCTest
 @testable import PrintFamilyPhoto
 
+@MainActor
 private final class FakeAuthorizer: PhotoAuthorizing {
     var status: PhotoAccessStatus
     let granted: PhotoAccessStatus

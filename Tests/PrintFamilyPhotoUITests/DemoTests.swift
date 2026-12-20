@@ -1,15 +1,15 @@
 import XCTest
 
 /// The two demo use cases, recorded as videos by `scripts/screenshots.sh`.
-/// Neither goes as far as the AirPrint sheet.
+/// Both verify opening the AirPrint Options sheet without submitting a real print job.
+@MainActor
 final class DemoTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    /// (a) Open the app, select a photo then a second one, tap Print, change the paper format,
-    /// swipe between the pages and see the date at the bottom. Stops before the AirPrint sheet.
-    /// The sample photos carry EXIF dates after Apple's 2009 ones, so they are the last grid cells.
+    /// (a) Open the app, select two photos, tap Print, change paper formats, swipe between pages,
+    /// and verify that the AirPrint Options sheet opens cleanly.
     func testDemoPrintFromApp() {
         let app = XCUIApplication()
         app.launch()
@@ -21,6 +21,7 @@ final class DemoTests: XCTestCase {
         attachScreenshot(app, name: "a1-grid")
         app.buttons["Select"].tap()
         pause(1.5)
+        XCTAssertGreaterThanOrEqual(cells.count, 2, "Need at least 2 photos in grid")
         cells.element(boundBy: cells.count - 1).tap()
         pause(1.5) // the selection animation ends before the screenshot
         attachScreenshot(app, name: "a2-select-one")
@@ -43,13 +44,17 @@ final class DemoTests: XCTestCase {
             pause(2)
             attachScreenshot(app, name: name)
         }
-        app.swipeLeft()
+        app.buttons["10x15"].tap()
+        pause(1)
+        app.buttons["Print"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Options"].waitForExistence(timeout: 10),
+                      "AirPrint Options sheet did not open from Print Preview")
         pause(2)
         mark("a.end")
     }
 
     /// (b) In Photos select two photos (ours, the newest), tap Share, choose Print Family Photo,
-    /// see the preview of the two photos and swipe between them.
+    /// see the preview of the two photos, swipe between them, and verify AirPrint opens in the extension.
     func testDemoShareFromPhotos() {
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
         photos.launch()
@@ -64,6 +69,7 @@ final class DemoTests: XCTestCase {
         // Tap at the centre of the cell: the Photos grid reports its cells as not hittable.
         // The newest photos are at the end of the grid and are ours.
         let centre = CGVector(dx: 0.5, dy: 0.5)
+        XCTAssertGreaterThanOrEqual(grid.count, 2, "Need at least 2 photos in Photos grid")
         grid.element(boundBy: grid.count - 1).coordinate(withNormalizedOffset: centre).tap()
         pause(1)
         grid.element(boundBy: grid.count - 2).coordinate(withNormalizedOffset: centre).tap()
@@ -89,6 +95,12 @@ final class DemoTests: XCTestCase {
         photos.swipeLeft()
         pause(2)
         attachScreenshot(photos, name: "6-share-preview-second")
+        let sharePrint = photos.buttons["Print"].firstMatch
+        XCTAssertTrue(sharePrint.waitForExistence(timeout: 10), "No Print button in Share Extension preview")
+        sharePrint.tap()
+        XCTAssertTrue(photos.navigationBars["Options"].waitForExistence(timeout: 15),
+                      "AirPrint Options sheet did not open inside the Share Extension")
+        pause(2)
         mark("b.end")
     }
 

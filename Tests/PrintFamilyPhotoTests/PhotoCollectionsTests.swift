@@ -1,17 +1,23 @@
 import XCTest
 @testable import PrintFamilyPhoto
 
+private struct TestCollectionEntry: Equatable, Identifiable {
+    let id: String
+    let title: String
+    let count: Int
+}
+
 final class PhotoCollectionsTests: XCTestCase {
     func testDropsEmptyCollectionsAndEmptySections() {
         let smart = [
-            PhotoCollectionEntry(id: "s1", title: "Recents", count: 12),
-            PhotoCollectionEntry(id: "s2", title: "Favorites", count: 0)
+            TestCollectionEntry(id: "s1", title: "Recents", count: 12),
+            TestCollectionEntry(id: "s2", title: "Favorites", count: 0)
         ]
         let shared = [
-            PhotoCollectionEntry(id: "sh1", title: "Empty Shared", count: 0)
+            TestCollectionEntry(id: "sh1", title: "Empty Shared", count: 0)
         ]
         let user = [
-            PhotoCollectionEntry(id: "u1", title: "Summer", count: 5)
+            TestCollectionEntry(id: "u1", title: "Summer", count: 5)
         ]
 
         let sections = PhotoCollectionCatalog.buildSections(
@@ -27,7 +33,7 @@ final class PhotoCollectionsTests: XCTestCase {
 
     func testEmptyCatalogProducesNoSections() {
         let sections = PhotoCollectionCatalog.buildSections(
-            smart: [PhotoCollectionEntry](),
+            smart: [TestCollectionEntry](),
             shared: [],
             user: []
         ) { $0.count }

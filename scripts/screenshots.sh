@@ -3,6 +3,7 @@
 # exports its screenshots and the two demo recordings to the folder given as $1 (default: build/screenshots).
 # Needs macOS with Xcode, and the generated project (`just generate`).
 set -euo pipefail
+shopt -s nullglob
 
 out="${1:-build/screenshots}"
 bundle_id="com.example.PrintFamilyPhoto"

@@ -1,7 +1,5 @@
 # Requires macOS with Xcode, XcodeGen and SwiftLint (brew install xcodegen swiftlint just).
 
-destination := "platform=iOS Simulator,name=iPhone 17"
-
 default:
     @just --list
 
@@ -9,14 +7,35 @@ default:
 generate:
     xcodegen generate
 
+# Validate localizations, format specifiers, app icon and privacy/signing hygiene
+check-assets:
+    scripts/check-assets.sh
+
 lint:
     swiftlint --strict
 
+# Resolve "iPhone 17" if available, otherwise fall back to the first available iPhone simulator.
+[private]
+sim-destination:
+    @SIM=$(xcrun simctl list devices available iPhone | grep -oE 'iPhone [^()]+' | sed 's/ *$//' | awk '/^iPhone 17$/{found=$0} {if(!first) first=$0} END{print (found ? found : first)}'); \
+    echo "platform=iOS Simulator,name=$SIM"
+
 build: generate
-    xcodebuild build -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto -destination '{{destination}}' CODE_SIGNING_ALLOWED=NO
+    DEST="$(just sim-destination)"; \
+    xcodebuild build -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto -destination "$DEST" CODE_SIGNING_ALLOWED=NO
+
+# Unsigned Release build for physical iOS devices (catches device-only & Release-only issues)
+build-device: generate
+    xcodebuild build -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO
 
 test: generate
-    xcodebuild test -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto -destination '{{destination}}' CODE_SIGNING_ALLOWED=NO
+    DEST="$(just sim-destination)"; \
+    xcodebuild test -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto -destination "$DEST" -enableCodeCoverage YES CODE_SIGNING_ALLOWED=NO
 
-# Fast gate: `just lint`. Long gate: `just longgate` (lint, build and tests).
-longgate: lint test
+# Unit tests under Thread Sanitizer (detects data races at runtime)
+test-tsan: generate
+    DEST="$(just sim-destination)"; \
+    xcodebuild test -project PrintFamilyPhoto.xcodeproj -scheme PrintFamilyPhoto -destination "$DEST" -enableThreadSanitizer YES CODE_SIGNING_ALLOWED=NO
+
+# Fast gate: `just lint`. Long gate: `just longgate` (assets, lint, tests and device Release build).
+longgate: check-assets lint test build-device

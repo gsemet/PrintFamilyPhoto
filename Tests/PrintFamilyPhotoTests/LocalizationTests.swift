@@ -1,8 +1,11 @@
+import Foundation
 import XCTest
 @testable import PrintFamilyPhoto
 
 final class LocalizationTests: XCTestCase {
     private let languages = ["en", "fr", "es", "de", "it", "pt", "ja", "ko", "zh-Hans", "ar"]
+    private let utc = TimeZone(secondsFromGMT: 0) ?? .current
+    private let sampleDate = Date(timeIntervalSince1970: 1_766_144_400) // 2025-12-19 11:40 UTC
 
     private func shareExtensionBundle() throws -> Bundle {
         let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL, "the app has no PlugIns folder")
@@ -41,6 +44,26 @@ final class LocalizationTests: XCTestCase {
         for language in languages where language != "en" {
             XCTAssertEqual(try keys(of: language), english, "keys differ in \(language)")
         }
+    }
+
+    func testDateFormattingAcrossMultipleLocales() {
+        let french = PrintDate.text(date: sampleDate, format: .long, locale: Locale(identifier: "fr_FR"), timeZone: utc)
+        XCTAssertEqual(french, "19 décembre 2025")
+
+        let german = PrintDate.text(
+            date: sampleDate, format: .short, locale: Locale(identifier: "de_DE"), timeZone: utc
+        )
+        XCTAssertEqual(german, "19.12.2025")
+
+        let usShort = PrintDate.text(
+            date: sampleDate, format: .short, locale: Locale(identifier: "en_US"), timeZone: utc
+        )
+        XCTAssertEqual(usShort, "12/19/2025")
+
+        let japanese = PrintDate.text(
+            date: sampleDate, format: .long, locale: Locale(identifier: "ja_JP"), timeZone: utc
+        )
+        XCTAssertEqual(japanese, "2025年12月19日")
     }
 
     private func keys(of language: String) throws -> Set<String> {

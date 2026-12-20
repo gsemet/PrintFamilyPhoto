@@ -58,10 +58,10 @@ final class PrintLayoutTests: XCTestCase {
         XCTAssertEqual(layout.photoRect.midY, layout.contentRect.midY, accuracy: 0.001)
     }
 
-    func testDateSitsAtBottomRightOfContentRect() {
+    func testDateBandSitsNearBottomOfContentRect() {
         let layout = PrintLayout(pageSize: portraitPage, photoSize: CGSize(width: 3000, height: 4000))
         XCTAssertTrue(layout.contentRect.contains(layout.dateRect))
-        XCTAssertGreaterThan(layout.dateRect.maxX, layout.contentRect.width * 0.90)
+        XCTAssertEqual(layout.dateAlignment, .center)
         XCTAssertGreaterThan(layout.dateRect.maxY, layout.contentRect.height * 0.90)
     }
 
