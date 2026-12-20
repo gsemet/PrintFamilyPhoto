@@ -14,7 +14,7 @@ final class DemoTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         app.allowPhotoLibraryIfAsked()
-        let cells = app.scrollViews.buttons
+        let cells = app.collectionViews.cells
         XCTAssertTrue(cells.element(boundBy: 0).waitForExistence(timeout: 30), "The grid shows no photo")
         mark("a.start")
         pause(2)

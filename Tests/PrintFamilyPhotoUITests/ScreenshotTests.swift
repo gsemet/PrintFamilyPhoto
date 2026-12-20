@@ -12,7 +12,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func testCaptureMainScreens() {
-        let cells = app.scrollViews.buttons
+        let cells = app.collectionViews.cells
         if !cells.element(boundBy: 0).waitForExistence(timeout: 30) {
             capture("0-grid-missing")
             XCTFail("The grid shows no photo")
