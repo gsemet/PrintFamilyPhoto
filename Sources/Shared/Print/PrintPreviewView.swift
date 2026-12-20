@@ -7,19 +7,23 @@ struct PrintPreviewView: View {
     @StateObject private var printer = AirPrintPresenter()
     @State private var currentIndex = 0
     @State private var printBanner: String?
+    @State private var printErrorMessage: String?
     @State private var bannerTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     private let onDone: (() -> Void)?
     private weak var hostController: UIViewController?
+    private let hostControllerProvider: (@MainActor () -> UIViewController?)?
 
     /// `onDone` replaces the default dismissal, for a host that is not a SwiftUI sheet (the share extension).
     init(
         model: @autoclosure @escaping () -> PrintPreviewModel,
         hostController: UIViewController? = nil,
+        hostControllerProvider: (@MainActor () -> UIViewController?)? = nil,
         onDone: (() -> Void)? = nil
     ) {
         _model = StateObject(wrappedValue: model())
         self.hostController = hostController
+        self.hostControllerProvider = hostControllerProvider
         self.onDone = onDone
     }
 
@@ -35,7 +39,6 @@ struct PrintPreviewView: View {
                 .padding(.horizontal)
 
                 DateOptionsBar(settings: $model.dateSettings)
-                    .padding(.horizontal)
 
                 content
 
@@ -69,6 +72,17 @@ struct PrintPreviewView: View {
                     Button("Done") { if let onDone { onDone() } else { dismiss() } }
                 }
             }
+            .alert(
+                "Printing failed",
+                isPresented: Binding(
+                    get: { printErrorMessage != nil },
+                    set: { if !$0 { printErrorMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) { printErrorMessage = nil }
+            } message: {
+                Text(printErrorMessage ?? "")
+            }
             .task { await model.load() }
             .onDisappear { bannerTask?.cancel() }
         }
@@ -94,13 +108,22 @@ struct PrintPreviewView: View {
     }
 
     private func presentPrintSheet() {
+        let presenterHost = hostController ?? hostControllerProvider?()
         printer.present(
             pages: model.pages,
             format: model.format,
             settings: model.dateSettings,
-            from: hostController
+            from: presenterHost
         ) { completed, error in
-            guard completed, error == nil else { return }
+            if let error {
+                let nsError = error as NSError
+                let isCancelled = nsError.domain == NSCocoaErrorDomain && nsError.code == NSUserCancelledError
+                if !isCancelled {
+                    printErrorMessage = error.localizedDescription
+                }
+                return
+            }
+            guard completed else { return }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             bannerTask?.cancel()
             withAnimation { printBanner = "Sent to printer" }
@@ -113,88 +136,94 @@ struct PrintPreviewView: View {
     }
 }
 
-/// Compact one-row controls for date placement, style, format and time; every change persists as the new default.
+/// Horizontally scrollable controls for date placement, style, format and time; every change persists.
 private struct DateOptionsBar: View {
     @Binding var settings: DateStampSettings
 
     var body: some View {
-        HStack(spacing: 6) {
-            Picker("Vertical position", selection: $settings.verticalPosition) {
-                Image(systemName: "arrow.up.to.line").tag(DateVerticalPosition.top)
-                Image(systemName: "arrow.down.to.line").tag(DateVerticalPosition.bottom)
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 72)
-
-            // Keep physical left/center/right order consistent in RTL locales (e.g. Arabic).
-            Picker("Alignment", selection: $settings.horizontalAlignment) {
-                Image(systemName: "text.alignleft").tag(DateHorizontalAlignment.leading)
-                Image(systemName: "text.aligncenter").tag(DateHorizontalAlignment.center)
-                Image(systemName: "text.alignright").tag(DateHorizontalAlignment.trailing)
-            }
-            .pickerStyle(.segmented)
-            .environment(\.layoutDirection, .leftToRight)
-            .frame(width: 102)
-
-            Spacer(minLength: 0)
-
-            Button {
-                settings.style = settings.style.next
-            } label: {
-                HStack(spacing: 3) {
-                    Image(systemName: "textformat")
-                    Text("\(settings.style.number)")
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Picker("Vertical position", selection: $settings.verticalPosition) {
+                    Image(systemName: "arrow.up.to.line").tag(DateVerticalPosition.top)
+                    Image(systemName: "arrow.down.to.line").tag(DateVerticalPosition.bottom)
                 }
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(Color(.secondarySystemFill), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Date style \(settings.style.number)")
+                .pickerStyle(.segmented)
+                .frame(minWidth: 76)
 
-            Button {
-                settings.dateFormat = settings.dateFormat.next
-            } label: {
-                Text(LocalizedStringKey(settings.dateFormat.labelKey))
-                    .font(.caption.weight(.semibold))
+                // Keep physical left/center/right order consistent in RTL locales (e.g. Arabic).
+                Picker("Alignment", selection: $settings.horizontalAlignment) {
+                    Image(systemName: "text.alignleft").tag(DateHorizontalAlignment.leading)
+                    Image(systemName: "text.aligncenter").tag(DateHorizontalAlignment.center)
+                    Image(systemName: "text.alignright").tag(DateHorizontalAlignment.trailing)
+                }
+                .pickerStyle(.segmented)
+                .environment(\.layoutDirection, .leftToRight)
+                .frame(minWidth: 108)
+
+                Button {
+                    settings.style = settings.style.next
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "textformat")
+                        Text("\(settings.style.number)")
+                    }
+                    .font(.caption.weight(.semibold).monospacedDigit())
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
                     .background(Color(.secondarySystemFill), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Date format")
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Date style \(settings.style.number)")
 
-            Button {
-                settings.includeTime.toggle()
-            } label: {
-                Image(systemName: settings.includeTime ? "clock.fill" : "clock")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(settings.includeTime ? Color.white : Color.primary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .background(
-                        settings.includeTime ? Color.accentColor : Color(.secondarySystemFill),
-                        in: Capsule()
-                    )
+                Button {
+                    settings.dateFormat = settings.dateFormat.next
+                } label: {
+                    Text(LocalizedStringKey(settings.dateFormat.labelKey))
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(Color(.secondarySystemFill), in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Date format")
+
+                Button {
+                    settings.includeTime.toggle()
+                } label: {
+                    Image(systemName: settings.includeTime ? "clock.fill" : "clock")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(settings.includeTime ? Color.white : Color.primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(
+                            settings.includeTime ? Color.accentColor : Color(.secondarySystemFill),
+                            in: Capsule()
+                        )
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Include time")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Include time")
+            .padding(.horizontal)
         }
     }
 }
 
-/// Bounded in-memory cache of rendered preview pages so swiping is instant and memory stays low.
+/// Bounded in-memory cache of rendered preview pages, tighter inside app extensions to stay under Jetsam limits.
 @MainActor
 private enum PreviewBitmapCache {
     private static let cache: NSCache<NSString, UIImage> = {
         let store = NSCache<NSString, UIImage>()
-        store.countLimit = 12
-        store.totalCostLimit = 48 * 1024 * 1024
+        let isExtension = Bundle.main.bundlePath.hasSuffix(".appex")
+        store.countLimit = isExtension ? 3 : 12
+        store.totalCostLimit = (isExtension ? 12 : 48) * 1024 * 1024
         return store
     }()
 
@@ -228,7 +257,7 @@ private struct PagePreview: View {
     let settings: DateStampSettings
     @State private var displayedImage: UIImage?
 
-    private var pageSize: CGSize { format.size(for: page.image.size) }
+    private var pageSize: CGSize { format.size(for: page.imageSize) }
     private var renderKey: PreviewRenderKey {
         PreviewRenderKey(pageID: page.id, format: format, settings: settings)
     }

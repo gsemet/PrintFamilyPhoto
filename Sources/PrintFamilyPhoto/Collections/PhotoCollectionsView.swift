@@ -2,7 +2,12 @@ import SwiftUI
 
 /// Displays Photos smart albums, shared albums, and user albums in a 2-column visual grid.
 struct PhotoCollectionsView: View {
+    let isLimitedAccess: Bool
     @StateObject private var model = PhotoCollectionsModel()
+
+    init(isLimitedAccess: Bool = false) {
+        self.isLimitedAccess = isLimitedAccess
+    }
 
     private let columns = [
         GridItem(.flexible(), spacing: 14),
@@ -11,27 +16,37 @@ struct PhotoCollectionsView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if model.isLoading {
-                    ProgressView()
-                } else if model.sections.isEmpty {
-                    ContentUnavailableView("No Collections", systemImage: "rectangle.stack")
-                } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 24) {
-                            ForEach(model.sections) { section in
-                                sectionView(section)
+            VStack(spacing: 0) {
+                if isLimitedAccess {
+                    LimitedAccessBanner()
+                }
+                Group {
+                    if model.isLoading {
+                        ProgressView()
+                    } else if model.sections.isEmpty {
+                        ContentUnavailableView("No Collections", systemImage: "rectangle.stack")
+                    } else {
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 24) {
+                                ForEach(model.sections) { section in
+                                    sectionView(section)
+                                }
                             }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .navigationTitle("Collections")
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: PhotoCollectionItem.self) { item in
-                PhotoGridContentView(collection: item.collection, defaultTitle: item.title)
+                PhotoGridContentView(
+                    collection: item.collection,
+                    defaultTitle: item.title,
+                    isLimitedAccess: isLimitedAccess
+                )
             }
             .task {
                 if model.isLoading { model.reload() }

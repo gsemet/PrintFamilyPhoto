@@ -25,8 +25,8 @@ private final class FakeAuthorizer: PhotoAuthorizing {
 final class PhotoLibraryAccessTests: XCTestCase {
     func testStatusToScreen() {
         XCTAssertEqual(PhotoAccessStatus.notDetermined.screen, .request)
-        XCTAssertEqual(PhotoAccessStatus.denied.screen, .explanation)
-        XCTAssertEqual(PhotoAccessStatus.restricted.screen, .explanation)
+        XCTAssertEqual(PhotoAccessStatus.denied.screen, .denied)
+        XCTAssertEqual(PhotoAccessStatus.restricted.screen, .restricted)
         XCTAssertEqual(PhotoAccessStatus.limited.screen, .limitedGrid)
         XCTAssertEqual(PhotoAccessStatus.authorized.screen, .grid)
     }
@@ -39,11 +39,19 @@ final class PhotoLibraryAccessTests: XCTestCase {
         XCTAssertEqual(model.screen, .grid)
     }
 
-    func testDeniedAfterRequestShowsExplanation() async {
+    func testDeniedAfterRequestShowsDeniedScreen() async {
         let fake = FakeAuthorizer(status: .notDetermined, granted: .denied)
         let model = PhotoAccessModel(authorizer: fake)
         await model.requestIfNeeded()
-        XCTAssertEqual(model.screen, .explanation)
+        XCTAssertEqual(model.screen, .denied)
+    }
+
+    func testRestrictedShowsRestrictedScreen() async {
+        let fake = FakeAuthorizer(status: .restricted)
+        let model = PhotoAccessModel(authorizer: fake)
+        await model.requestIfNeeded()
+        XCTAssertEqual(fake.requests, 0)
+        XCTAssertEqual(model.screen, .restricted)
     }
 
     func testDecidedStatusIsNotRequestedAgain() async {
@@ -51,7 +59,7 @@ final class PhotoLibraryAccessTests: XCTestCase {
         let model = PhotoAccessModel(authorizer: fake)
         await model.requestIfNeeded()
         XCTAssertEqual(fake.requests, 0)
-        XCTAssertEqual(model.screen, .explanation)
+        XCTAssertEqual(model.screen, .denied)
     }
 
     func testRefreshAfterSettingsShowsGrid() {

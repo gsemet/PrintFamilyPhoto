@@ -1,4 +1,10 @@
+import PhotosUI
 import SwiftUI
+
+private struct PickedPrintBatch: Identifiable {
+    let id = UUID()
+    let items: [PhotosPickerItem]
+}
 
 /// Shows the access flow, then the grid.
 struct PhotoLibraryAccessView: View {
@@ -10,8 +16,10 @@ struct PhotoLibraryAccessView: View {
             switch model.screen {
             case .request:
                 ProgressView("Waiting for photo access")
-            case .explanation:
-                AccessExplanationView()
+            case .denied:
+                AccessExplanationView(isRestricted: false)
+            case .restricted:
+                AccessExplanationView(isRestricted: true)
             case .grid:
                 LibraryTabView(isLimitedAccess: false)
                     .id(model.status)
@@ -28,24 +36,72 @@ struct PhotoLibraryAccessView: View {
 }
 
 struct AccessExplanationView: View {
+    let isRestricted: Bool
+    @State private var pickedItems: [PhotosPickerItem] = []
+    @State private var printBatch: PickedPrintBatch?
+
+    init(isRestricted: Bool = false) {
+        self.isRestricted = isRestricted
+    }
+
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
-            Text("Photo access is off")
+            Text(isRestricted ? "Photo access is restricted" : "Photo access is off")
                 .font(.title2.bold())
-            Text("Print Family Photo needs to see your photos so you can choose which ones to print. "
-                + "Allow access to your photos in Settings.")
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
+            Text(
+                isRestricted
+                ? "Photo access is restricted by device settings. "
+                    + "You can still choose individual photos to print."
+                : "Print Family Photo needs to see your photos so you can choose which ones to print. "
+                    + "Allow access to your photos in Settings."
+            )
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+
+            if !isRestricted {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
                 }
+                .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.borderedProminent)
+
+            PhotosPicker(selection: $pickedItems, maxSelectionCount: 20, matching: .images) {
+                Label("Choose Photos…", systemImage: "photo.badge.plus")
+            }
+            .buttonStyle(.bordered)
         }
         .padding(32)
+        .onChange(of: pickedItems) { _, items in
+            guard !items.isEmpty else { return }
+            printBatch = PickedPrintBatch(items: items)
+            pickedItems = []
+        }
+        .sheet(item: $printBatch) { batch in
+            PrintPreviewView(
+                model: PrintPreviewModel { await Self.loadPages(from: batch.items) },
+                hostControllerProvider: ActiveWindowPresenter.topViewController
+            )
+        }
+    }
+
+    @MainActor
+    private static func loadPages(from items: [PhotosPickerItem]) async -> [PrintPage] {
+        var pages: [PrintPage] = []
+        pages.reserveCapacity(items.count)
+        for (index, item) in items.enumerated() {
+            if Task.isCancelled { break }
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            let id = item.itemIdentifier ?? "picked-\(index)-\(UUID().uuidString)"
+            if let page = PrintPage.make(id: id, data: data, creation: nil) {
+                pages.append(page)
+            }
+        }
+        return pages
     }
 }

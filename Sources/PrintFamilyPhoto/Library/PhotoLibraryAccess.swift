@@ -12,7 +12,8 @@ enum PhotoAccessStatus: Equatable {
 /// What the app shows for a given authorization state.
 enum AccessScreen: Equatable {
     case request
-    case explanation
+    case denied
+    case restricted
     case grid
     case limitedGrid
 }
@@ -21,7 +22,8 @@ extension PhotoAccessStatus {
     var screen: AccessScreen {
         switch self {
         case .notDetermined: return .request
-        case .restricted, .denied: return .explanation
+        case .denied: return .denied
+        case .restricted: return .restricted
         case .limited: return .limitedGrid
         case .authorized: return .grid
         }
