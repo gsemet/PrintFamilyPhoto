@@ -51,7 +51,7 @@ struct PhotoCollectionGridView: UIViewRepresentable {
     }
 
     /// Adaptive square grid column count matching stock Photos across iPhone, iPhone Duo, and iPad.
-    static func columnCount(for width: CGFloat) -> Int {
+    nonisolated static func columnCount(for width: CGFloat) -> Int {
         switch width {
         case ..<500: return 3
         case 500..<680: return 4
