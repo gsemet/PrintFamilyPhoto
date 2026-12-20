@@ -25,4 +25,15 @@ final class AirPrintPresenterTests: XCTestCase {
         XCTAssertFalse(completed)
         XCTAssertNil(presenter.parentViewController)
     }
+
+    func testParentViewControllerIsExposedAndHeldWeakly() {
+        let presenter = AirPrintPresenter()
+        autoreleasepool {
+            let controller = UIViewController()
+            presenter.parentViewController = controller
+            let returned = presenter.printInteractionControllerParentViewController(.shared)
+            XCTAssertTrue(returned === controller)
+        }
+        XCTAssertNil(presenter.printInteractionControllerParentViewController(.shared))
+    }
 }

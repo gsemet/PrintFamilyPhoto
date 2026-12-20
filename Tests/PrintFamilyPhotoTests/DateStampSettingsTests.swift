@@ -135,6 +135,21 @@ final class DateStampSettingsTests: XCTestCase {
         XCTAssertEqual(DateDisplayFormat.iso.next, .long)
     }
 
+    func testCorruptUserDefaultsFallBackToDefaults() throws {
+        let suite = "DateStampSettingsTests.corrupt.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set("invalid", forKey: "pfp.date.verticalPosition")
+        defaults.set("invalid", forKey: "pfp.date.horizontalAlignment")
+        defaults.set("invalid", forKey: "pfp.date.format")
+        defaults.set("invalid", forKey: "pfp.date.style")
+        defaults.set("not-a-paper", forKey: "pfp.paper.format")
+
+        XCTAssertEqual(DateStampSettings.load(from: defaults), DateStampSettings())
+        XCTAssertEqual(PaperFormat.loadDefault(from: defaults), .tenByFifteen)
+    }
+
     func testTopPlacementMovesDateRectNearTop() {
         let page = CGSize(width: 288, height: 432)
         let topSettings = DateStampSettings(verticalPosition: .top, horizontalAlignment: .leading)

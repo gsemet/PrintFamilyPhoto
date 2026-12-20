@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ci/**"]
   pull_request:
 
 jobs:
@@ -12,7 +12,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install tools
         run: brew install xcodegen swiftlint just
+      - name: Check assets, localizations and privacy
+        run: just check-assets
       - name: Lint
         run: just lint
-      - name: Build and test
+      - name: Build and unit tests (with coverage)
         run: just test
+      - name: Run unit tests under Thread Sanitizer
+        run: just test-tsan
+      - name: Build Release for iOS device (unsigned)
+        run: just build-device
