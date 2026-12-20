@@ -28,6 +28,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.PrintFamilyPhoto
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   PrintFamilyPhotoShare:
     type: app-extension
     platform: iOS
@@ -48,6 +49,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.PrintFamilyPhoto.Share
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   PrintFamilyPhotoTests:
     type: bundle.unit-test
     platform: iOS

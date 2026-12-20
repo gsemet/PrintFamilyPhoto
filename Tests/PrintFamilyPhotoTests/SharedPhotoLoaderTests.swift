@@ -19,13 +19,14 @@ final class SharedPhotoLoaderTests: XCTestCase {
     }
 
     /// Writes a small JPEG, with an EXIF capture date when `exifDate` is given.
-    private func writePhoto(named name: String, exifDate: String?, creation: Date?) throws -> URL {
+    private func writePhoto(named name: String, exifDate: String?, creation: Date?,
+                            size: CGSize = CGSize(width: 40, height: 30), orientation: Int? = nil) throws -> URL {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 30), format: format)
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
         let image = renderer.image { context in
             UIColor.red.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+            context.fill(CGRect(origin: .zero, size: size))
         }
         let data = NSMutableData()
         let type = UTType.jpeg.identifier as CFString
@@ -34,6 +35,7 @@ final class SharedPhotoLoaderTests: XCTestCase {
         if let exifDate {
             properties[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifDateTimeOriginal: exifDate]
         }
+        if let orientation { properties[kCGImagePropertyOrientation] = orientation }
         CGImageDestinationAddImage(destination, try XCTUnwrap(image.cgImage), properties as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
         let url = folder.appendingPathComponent(name)
@@ -59,6 +61,29 @@ final class SharedPhotoLoaderTests: XCTestCase {
 
     func testPageImageIsLoaded() throws {
         let url = try writePhoto(named: "c.jpg", exifDate: nil, creation: nil)
+        let page = try XCTUnwrap(SharedPhotoLoader.page(fileURL: url, locale: english, timeZone: utc))
+        XCTAssertEqual(page.image.size.width * page.image.scale, 40, accuracy: 1)
+    }
+
+    func testOversizeImageComesOutAtTheLimit() throws {
+        let url = try writePhoto(named: "big.jpg", exifDate: nil, creation: nil,
+                                 size: CGSize(width: 3000, height: 1500))
+        let page = try XCTUnwrap(SharedPhotoLoader.page(fileURL: url, locale: english, timeZone: utc))
+        XCTAssertEqual(page.image.size.width * page.image.scale, 2400, accuracy: 1)
+        XCTAssertEqual(page.image.size.height * page.image.scale, 1200, accuracy: 1)
+    }
+
+    func testOrientationIsKeptWhenDownsampling() throws {
+        // Stored landscape, EXIF orientation 6 (rotate 90 degrees): displayed portrait.
+        let url = try writePhoto(named: "turned.jpg", exifDate: nil, creation: nil,
+                                 size: CGSize(width: 3000, height: 1500), orientation: 6)
+        let page = try XCTUnwrap(SharedPhotoLoader.page(fileURL: url, locale: english, timeZone: utc))
+        XCTAssertEqual(page.image.size.width * page.image.scale, 1200, accuracy: 1)
+        XCTAssertEqual(page.image.size.height * page.image.scale, 2400, accuracy: 1)
+    }
+
+    func testSmallImageIsNotEnlarged() throws {
+        let url = try writePhoto(named: "small.jpg", exifDate: nil, creation: nil)
         let page = try XCTUnwrap(SharedPhotoLoader.page(fileURL: url, locale: english, timeZone: utc))
         XCTAssertEqual(page.image.size.width * page.image.scale, 40, accuracy: 1)
     }
