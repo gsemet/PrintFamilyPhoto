@@ -1,7 +1,7 @@
 version: 1
 guidelines:
-- source: gsemet/ai-guidelines-registry
-  path: SWE/Git/Git_Commit_Message
-- source: gsemet/ai-guidelines-registry
-  ref: feat/github-pull-request-guideline
-  path: SWE/GitHub/Pull_Request
+  - source: gsemet/ai-guidelines-registry
+    path: SWE/Git/Git_Commit_Message
+  - source: gsemet/ai-guidelines-registry
+    ref: feat/github-pull-request-guideline
+    path: SWE/GitHub/Pull_Request

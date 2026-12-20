@@ -6,7 +6,7 @@ set -euo pipefail
 shopt -s nullglob
 
 out="${1:-build/screenshots}"
-bundle_id="com.example.PrintFamilyPhoto"
+bundle_id="net.xeberon.PrintFamilyPhoto"
 rm -rf build/*-raw build/*.xcresult build/debug "$out"
 mkdir -p "$out"
 

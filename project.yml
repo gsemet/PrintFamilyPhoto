@@ -1,6 +1,6 @@
 name: PrintFamilyPhoto
 options:
-  bundleIdPrefix: com.example
+  bundleIdPrefix: net.xeberon
   deploymentTarget:
     iOS: "17.0"
   developmentLanguage: en
@@ -10,7 +10,7 @@ settings:
     SWIFT_VERSION: "5.9"
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   PrintFamilyPhoto:
@@ -26,6 +26,8 @@ targets:
       properties:
         UILaunchScreen: {}
         CFBundleDisplayName: Print Family Photo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - en
@@ -38,10 +40,14 @@ targets:
           - ko
           - zh-Hans
           - ar
-        NSPhotoLibraryUsageDescription: Print Family Photo needs access to your photos so you can choose family photos to print.
+        ITSAppUsesNonExemptEncryption: false
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSPhotoLibraryUsageDescription: Print Family Photo reads your selected photos and their capture date so you can preview and print dated family photos via AirPrint. Your library is never modified.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.PrintFamilyPhoto
+        PRODUCT_BUNDLE_IDENTIFIER: net.xeberon.PrintFamilyPhoto
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   PrintFamilyPhotoShare:
@@ -54,6 +60,8 @@ targets:
       path: Sources/PrintFamilyPhotoShare/Info.plist
       properties:
         CFBundleDisplayName: Print Family Photo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - en
@@ -74,7 +82,7 @@ targets:
               NSExtensionActivationSupportsImageWithMaxCount: 20
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.PrintFamilyPhoto.Share
+        PRODUCT_BUNDLE_IDENTIFIER: net.xeberon.PrintFamilyPhoto.Share
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         APPLICATION_EXTENSION_API_ONLY: YES

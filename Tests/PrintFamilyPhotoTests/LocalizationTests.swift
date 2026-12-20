@@ -66,6 +66,35 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(japanese, "2025年12月19日")
     }
 
+    func testPrivacyManifestAndComplianceMetadataInAppAndExtension() throws {
+        XCTAssertNotNil(
+            Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"),
+            "Main app must bundle PrivacyInfo.xcprivacy"
+        )
+        XCTAssertEqual(
+            Bundle.main.object(forInfoDictionaryKey: "ITSAppUsesNonExemptEncryption") as? Bool,
+            false
+        )
+        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let appBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        XCTAssertNotNil(appVersion)
+        XCTAssertNotNil(appBuild)
+
+        let shareBundle = try shareExtensionBundle()
+        XCTAssertNotNil(
+            shareBundle.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"),
+            "Share extension must bundle PrivacyInfo.xcprivacy"
+        )
+        XCTAssertEqual(
+            shareBundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+            appVersion
+        )
+        XCTAssertEqual(
+            shareBundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+            appBuild
+        )
+    }
+
     private func keys(of language: String) throws -> Set<String> {
         let path = try XCTUnwrap(Bundle.main.path(forResource: "Localizable", ofType: "strings",
                                                   inDirectory: nil, forLocalization: language))

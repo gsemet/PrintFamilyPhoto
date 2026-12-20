@@ -26,6 +26,31 @@ for lproj, locale in zip(lprojs, locales):
         sys.exit(f"ERROR: Empty strings file {strings_path}")
     mappings[locale] = mapping
 
+    info_strings = os.path.join(lproj, "InfoPlist.strings")
+    if not os.path.isfile(info_strings):
+        sys.exit(f"ERROR: Missing {info_strings}")
+    subprocess.run(["plutil", "-lint", "-s", info_strings], check=True)
+    info_xml = subprocess.check_output(["plutil", "-convert", "xml1", "-o", "-", info_strings])
+    info_map = plistlib.loads(info_xml)
+    if not info_map.get("NSPhotoLibraryUsageDescription"):
+        sys.exit(f"ERROR: Missing NSPhotoLibraryUsageDescription in {info_strings}")
+
+    for sdict in glob.glob(os.path.join(lproj, "*.stringsdict")):
+        subprocess.run(["plutil", "-lint", "-s", sdict], check=True)
+
+privacy_manifest = "Sources/Shared/PrivacyInfo.xcprivacy"
+if not os.path.isfile(privacy_manifest):
+    sys.exit(f"ERROR: Missing {privacy_manifest}")
+subprocess.run(["plutil", "-lint", "-s", privacy_manifest], check=True)
+with open(privacy_manifest, "rb") as f:
+    privacy = plistlib.load(f)
+if privacy.get("NSPrivacyTracking") is not False:
+    sys.exit("ERROR: NSPrivacyTracking must be false in PrivacyInfo.xcprivacy")
+api_types = {entry.get("NSPrivacyAccessedAPIType") for entry in privacy.get("NSPrivacyAccessedAPITypes", [])}
+for required_api in ("NSPrivacyAccessedAPICategoryUserDefaults", "NSPrivacyAccessedAPICategoryFileTimestamp"):
+    if required_api not in api_types:
+        sys.exit(f"ERROR: Missing {required_api} in {privacy_manifest}")
+
 base = mappings.get("en")
 if not base:
     sys.exit("ERROR: Missing English (en) base localization")
