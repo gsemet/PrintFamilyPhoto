@@ -101,10 +101,19 @@ final class DemoTests: XCTestCase {
             let button = photos.buttons[label]
             if button.waitForExistence(timeout: 1) { button.tap() }
         }
-        // The notification request comes from the system, about ten seconds after Photos opens.
+        // The notification request comes from the system, about ten seconds after Photos opens. Wait for
+        // it, refuse it and wait until it is gone, so that no clip shows it.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let deny = springboard.alerts.buttons["Don't Allow"]
-        if deny.waitForExistence(timeout: 25) { deny.tap() }
+        // The button's label has a typographic apostrophe: match on its first and last letters instead.
+        let label = NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")
+        let deny = springboard.alerts.buttons.matching(label).firstMatch
+        let denyInPhotos = photos.alerts.buttons.matching(label).firstMatch
+        let deadline = Date().addingTimeInterval(45)
+        while Date() < deadline && !deny.exists && !denyInPhotos.exists { pause(0.5) }
+        if deny.exists { deny.tap() } else if denyInPhotos.exists { denyInPhotos.tap() }
+        // The dialog fades out: give it a few seconds, without failing the test if it lingers.
+        let fade = Date().addingTimeInterval(10)
+        while (deny.exists || denyInPhotos.exists) && Date() < fade { pause(0.5) }
         pause(1)
     }
 

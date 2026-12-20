@@ -31,19 +31,19 @@ run_tests screenshots-raw -only-testing:PrintFamilyPhotoUITests/ScreenshotTests 
 # One screen recording per use case; the recorder is stopped with SIGINT so the file is finalised.
 record() { # $1 = video name, $2 = test name, $3 = marker prefix (a or b)
   rm -rf /tmp/pfp-markers
-  xcrun simctl io "$udid" recordVideo --codec h264 --force "build/$1-raw.mp4" &
+  xcrun simctl io "$udid" recordVideo --codec h264 --force "build/$1-raw.mp4" > "build/$1-rec.log" 2>&1 &
   local recorder=$!
   sleep 2
+  # The recorder logs "Recording started" the moment the video begins: that file's time is the video's
+  # time zero, which the test's marks (wall-clock times) are measured from. Measured on the clips, the
+  # video's time zero is about 3 s after that line, so the marks are moved earlier in the video by that much.
+  local began; began="$(python3 -c "import os,sys; print(os.path.getmtime(sys.argv[1]) + 3)" "build/$1-rec.log")"
+  grep -q "Recording started" "build/$1-rec.log" || { echo "The recorder did not start" >&2; return 1; }
   local status=0
   run_tests "$1-raw" "-only-testing:PrintFamilyPhotoUITests/DemoTests/$2" || status=$?
   sleep 1
   kill -INT "$recorder"
   wait "$recorder" || true
-  # The recording starts a little after the recorder is launched: take its start as the stop time
-  # minus its duration, so the test's marks line up with the video.
-  local stopped; stopped="$(python3 -c 'import time; print(time.time())')"
-  local length; length="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "build/$1-raw.mp4")"
-  local began; began="$(python3 -c "print($stopped - $length)")"
   trim_video "build/$1-raw.mp4" "$out/$1.mp4" "$began" "$3"
   return "$status"
 }
@@ -55,7 +55,7 @@ trim_video() { # $1 = raw video, $2 = output, $3 = recording start time, $4 = ma
   start="$(python3 - "$3" "/tmp/pfp-markers/$4.start" <<'PY'
 import os, sys
 began, path = float(sys.argv[1]), sys.argv[2]
-print(max(0.0, float(open(path).read()) - began - 0.3) if os.path.exists(path) else 0.0)
+print(max(0.0, float(open(path).read()) - began + 1.0) if os.path.exists(path) else 0.0)
 PY
 )"
   end="$(python3 - "$3" "/tmp/pfp-markers/$4.end" <<'PY'
@@ -64,6 +64,17 @@ began, path = float(sys.argv[1]), sys.argv[2]
 print(float(open(path).read()) - began + 0.2 if os.path.exists(path) else 0)
 PY
 )"
+  # The recorder holds its last frame until it is stopped, and the marks drift from the video's own
+  # clock: the clip must not run on after the last big change of the picture (the app closing at
+  # the end of the test). The end is the earlier of that change and the end mark.
+  # A clip with a cut (the share sheet) keeps its marks: its last change is the extension appearing.
+  local last=""
+  [ -e "/tmp/pfp-markers/$4.cutfrom" ] || last="$(ffmpeg -nostats -i "$1" -vf "select='gt(scene,0.3)',showinfo" -an -f null - 2>&1 \
+    | grep -o 'pts_time:[0-9.]*' | tail -1 | cut -d: -f2 || true)"
+  if [ -n "$last" ]; then
+    end="$(python3 -c "import sys; e, l = float(sys.argv[1]), float(sys.argv[2]); print(min(e, l) if e else l)" "$end" "$last")"
+  fi
+  echo "Trim $4: from $start to $end of $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1") s" >&2
   local to=(); [ "$end" != "0" ] && to=(-to "$end")
   # A test can mark a stretch where nothing moves (the share sheet waiting for the extension) with
   # <prefix>.cutfrom and <prefix>.cutto; all of it but a short margin is cut out.
