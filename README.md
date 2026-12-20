@@ -5,7 +5,7 @@
 <h1 align="center">PrintFamilyPhoto</h1>
 
 <p align="center">
-  A simple native iPhone app (SwiftUI, iOS 17+) to print family photos with their capture date — straight to AirPrint, without touching your library.
+  A simple native iOS &amp; iPadOS app (SwiftUI, iPhone, iPhone Duo, and iPad, iOS 17+) to print family photos with their capture date — straight to AirPrint, without touching your library.
 </p>
 
 <p align="center">

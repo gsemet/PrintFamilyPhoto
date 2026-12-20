@@ -22,7 +22,7 @@ just longgate   # lint, then build and unit tests on the iOS Simulator
 
 ## iOS conventions
 
-- Swift 5.9+, SwiftUI, XCTest; iPhone only, iOS 17+.
+- Swift 5.9+, SwiftUI, XCTest; Universal iOS/iPadOS (iPhone, iPhone Duo, and iPad), iOS 17+.
 - Keep views small; put logic in plain Swift types that unit tests cover.
 - Put PhotoKit and UIKit printing behind small protocols (seams) so tests use fakes.
 - Code, comments and documents are in English.

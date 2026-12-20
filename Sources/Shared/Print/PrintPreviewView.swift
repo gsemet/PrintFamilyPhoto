@@ -10,6 +10,7 @@ struct PrintPreviewView: View {
     @State private var printErrorMessage: String?
     @State private var bannerTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     private let onDone: (() -> Void)?
     private weak var hostController: UIViewController?
     private let hostControllerProvider: (@MainActor () -> UIViewController?)?
@@ -29,41 +30,12 @@ struct PrintPreviewView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 10) {
-                Picker("Paper", selection: $model.format) {
-                    ForEach(PaperFormat.allCases) { format in
-                        Text(format.shortName).tag(format)
-                    }
+            Group {
+                if verticalSizeClass == .compact {
+                    compactLandscapeBody
+                } else {
+                    regularBody
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-
-                DateOptionsBar(settings: $model.dateSettings)
-
-                content
-
-                if let printBanner {
-                    Label(LocalizedStringKey(printBanner), systemImage: "checkmark.circle.fill")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.green)
-                        .transition(.opacity)
-                }
-
-                if model.pages.count > 1 {
-                    Text("\(min(currentIndex + 1, model.pages.count)) / \(model.pages.count)")
-                        .font(.subheadline.weight(.medium).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("page-counter")
-                }
-
-                Button {
-                    presentPrintSheet()
-                } label: {
-                    Label("Print", systemImage: "printer").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.pages.isEmpty)
-                .padding([.horizontal, .bottom])
             }
             .navigationTitle("Print Preview")
             .navigationBarTitleDisplayMode(.inline)
@@ -86,6 +58,76 @@ struct PrintPreviewView: View {
             .task { await model.load() }
             .onDisappear { bannerTask?.cancel() }
         }
+    }
+
+    private var regularBody: some View {
+        VStack(spacing: 10) {
+            paperPicker
+                .frame(maxWidth: 560)
+                .padding(.horizontal)
+
+            DateOptionsBar(settings: $model.dateSettings)
+                .frame(maxWidth: 560)
+
+            content
+
+            bannerAndCounter
+
+            printButton
+                .frame(maxWidth: 560)
+                .padding([.horizontal, .bottom])
+        }
+    }
+
+    private var compactLandscapeBody: some View {
+        HStack(spacing: 12) {
+            content
+            VStack(spacing: 10) {
+                paperPicker
+                DateOptionsBar(settings: $model.dateSettings)
+                Spacer(minLength: 0)
+                bannerAndCounter
+                printButton
+            }
+            .frame(maxWidth: 320)
+            .padding([.trailing, .vertical], 10)
+        }
+    }
+
+    private var paperPicker: some View {
+        Picker("Paper", selection: $model.format) {
+            ForEach(PaperFormat.allCases) { format in
+                Text(format.shortName).tag(format)
+            }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    @ViewBuilder
+    private var bannerAndCounter: some View {
+        if let printBanner {
+            Label(LocalizedStringKey(printBanner), systemImage: "checkmark.circle.fill")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.green)
+                .transition(.opacity)
+        }
+
+        if model.pages.count > 1 {
+            Text("\(min(currentIndex + 1, model.pages.count)) / \(model.pages.count)")
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("page-counter")
+        }
+    }
+
+    private var printButton: some View {
+        Button {
+            presentPrintSheet()
+        } label: {
+            Label("Print", systemImage: "printer").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(model.pages.isEmpty)
     }
 
     @ViewBuilder
