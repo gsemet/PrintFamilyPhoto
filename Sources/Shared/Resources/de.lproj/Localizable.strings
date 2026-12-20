@@ -23,3 +23,12 @@
 "Short" = "Kurz";
 "ISO" = "ISO";
 "Sent to printer" = "An Drucker gesendet";
+"No Photos" = "Keine Fotos";
+"Limited photo access" = "Eingeschränkter Fotozugriff";
+"Manage" = "Verwalten";
+"Album" = "Album";
+"Photo" = "Foto";
+"Selected" = "Ausgewählt";
+"Vertical position" = "Vertikale Position";
+"Alignment" = "Ausrichtung";
+"Date style %lld" = "Datumsstil %lld";

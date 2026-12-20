@@ -29,6 +29,7 @@ extension PhotoAccessStatus {
 }
 
 /// Seam over PhotoKit authorization so the state handling can be tested with a fake.
+@MainActor
 protocol PhotoAuthorizing {
     func currentStatus() -> PhotoAccessStatus
     func requestAccess() async -> PhotoAccessStatus

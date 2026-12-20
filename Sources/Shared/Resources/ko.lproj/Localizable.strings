@@ -23,3 +23,12 @@
 "Short" = "짧게";
 "ISO" = "ISO";
 "Sent to printer" = "프린터로 전송됨";
+"No Photos" = "사진 없음";
+"Limited photo access" = "사진 접근이 제한됨";
+"Manage" = "관리";
+"Album" = "앨범";
+"Photo" = "사진";
+"Selected" = "선택됨";
+"Vertical position" = "세로 위치";
+"Alignment" = "정렬";
+"Date style %lld" = "날짜 스타일 %lld";

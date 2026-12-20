@@ -16,11 +16,14 @@ final class PrintPageRenderer: UIPrintPageRenderer {
     override func drawPage(at pageIndex: Int, in printableRect: CGRect) {
         guard pages.indices.contains(pageIndex),
               let context = UIGraphicsGetCurrentContext() else { return }
-        PrintPageDrawer.draw(page: pages[pageIndex], in: paperRect, settings: settings, context: context)
+        autoreleasepool {
+            PrintPageDrawer.draw(page: pages[pageIndex], in: paperRect, settings: settings, context: context)
+        }
     }
 }
 
 /// Opens the iOS print sheet (AirPrint) for the pages on the chosen paper format.
+@MainActor
 final class AirPrintPresenter: NSObject, ObservableObject, UIPrintInteractionControllerDelegate {
     private var format: PaperFormat = .tenByFifteen
     weak var parentViewController: UIViewController?
@@ -30,7 +33,7 @@ final class AirPrintPresenter: NSObject, ObservableObject, UIPrintInteractionCon
         format: PaperFormat,
         settings: DateStampSettings = DateStampSettings(),
         from parent: UIViewController? = nil,
-        onCompletion: ((Bool, Error?) -> Void)? = nil
+        onCompletion: (@MainActor (Bool, Error?) -> Void)? = nil
     ) {
         guard !pages.isEmpty else { return }
         self.format = format
@@ -43,14 +46,18 @@ final class AirPrintPresenter: NSObject, ObservableObject, UIPrintInteractionCon
         controller.showsPaperSelectionForLoadedPapers = true
         controller.printPageRenderer = PrintPageRenderer(pages: pages, settings: settings)
         controller.delegate = self
+
+        let finish: UIPrintInteractionController.CompletionHandler = { printController, completed, error in
+            // Release printed page bitmaps and delegate from the shared singleton once dismissed.
+            printController.printPageRenderer = nil
+            printController.delegate = nil
+            onCompletion?(completed, error)
+        }
+
         if let hostView = parentViewController?.view {
-            controller.present(from: hostView.bounds, in: hostView, animated: true) { _, completed, error in
-                onCompletion?(completed, error)
-            }
+            controller.present(from: hostView.bounds, in: hostView, animated: true, completionHandler: finish)
         } else {
-            controller.present(animated: true) { _, completed, error in
-                onCompletion?(completed, error)
-            }
+            controller.present(animated: true, completionHandler: finish)
         }
     }
 
@@ -60,8 +67,10 @@ final class AirPrintPresenter: NSObject, ObservableObject, UIPrintInteractionCon
         parentViewController
     }
 
-    func printInteractionController(_ printInteractionController: UIPrintInteractionController,
-                                    choosePaper paperList: [UIPrintPaper]) -> UIPrintPaper {
+    func printInteractionController(
+        _ printInteractionController: UIPrintInteractionController,
+        choosePaper paperList: [UIPrintPaper]
+    ) -> UIPrintPaper {
         UIPrintPaper.bestPaper(forPageSize: format.size, withPapersFrom: paperList)
     }
 }

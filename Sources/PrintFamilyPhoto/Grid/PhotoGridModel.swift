@@ -1,16 +1,25 @@
 import Photos
 
 /// Holds a lazy `PHFetchResult` for either the whole library or one collection, plus Select mode state.
+/// Observes `PHPhotoLibrary` changes so adding/deleting photos or updating limited selection refreshes automatically.
 @MainActor
-final class PhotoGridModel: ObservableObject {
+final class PhotoGridModel: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
     @Published private(set) var fetchResult: PHFetchResult<PHAsset>?
     @Published var selection = PhotoSelection()
     private let collection: PHAssetCollection?
 
     init(collection: PHAssetCollection? = nil) {
         self.collection = collection
+        super.init()
         reload()
+        PHPhotoLibrary.shared().register(self)
     }
+
+    deinit {
+        PHPhotoLibrary.shared().unregisterChangeObserver(self)
+    }
+
+    var isEmpty: Bool { (fetchResult?.count ?? 0) == 0 }
 
     func reload() {
         let options = PHFetchOptions()
@@ -31,5 +40,17 @@ final class PhotoGridModel: ObservableObject {
         byID.reserveCapacity(fetched.count)
         fetched.enumerateObjects { asset, _, _ in byID[asset.localIdentifier] = asset }
         return selection.ids.compactMap { id in byID[id].map(PhotoItem.init(asset:)) }
+    }
+
+    nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            if let current = self.fetchResult,
+               let details = changeInstance.changeDetails(for: current) {
+                self.fetchResult = details.fetchResultAfterChanges
+            } else {
+                self.reload()
+            }
+        }
     }
 }

@@ -80,7 +80,7 @@ enum DateRenderStyle: String, CaseIterable, Identifiable {
 }
 
 /// User-configurable date stamp preferences, persisted in `UserDefaults`.
-struct DateStampSettings: Equatable {
+struct DateStampSettings: Equatable, Sendable {
     var verticalPosition: DateVerticalPosition
     var horizontalAlignment: DateHorizontalAlignment
     var dateFormat: DateDisplayFormat

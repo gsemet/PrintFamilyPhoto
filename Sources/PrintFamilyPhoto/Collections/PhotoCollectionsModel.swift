@@ -1,7 +1,7 @@
 import Photos
 
 /// Logical grouping of Photos collections shown in the Collections tab.
-enum PhotoCollectionKind: String, CaseIterable, Identifiable {
+enum PhotoCollectionKind: String, CaseIterable, Identifiable, Sendable {
     case smartAlbums
     case sharedAlbums
     case userAlbums
@@ -17,19 +17,14 @@ enum PhotoCollectionKind: String, CaseIterable, Identifiable {
     }
 }
 
-/// Pure catalog filter/grouping logic covered by unit tests without PhotoKit.
-struct PhotoCollectionEntry: Equatable, Identifiable {
-    let id: String
-    let title: String
-    let count: Int
-}
-
 struct PhotoCollectionSection<Item>: Identifiable {
     let kind: PhotoCollectionKind
     let items: [Item]
 
     var id: PhotoCollectionKind { kind }
 }
+
+extension PhotoCollectionSection: Sendable where Item: Sendable {}
 
 enum PhotoCollectionCatalog {
     /// Builds ordered sections, dropping empty collections and empty sections.
@@ -52,24 +47,31 @@ enum PhotoCollectionCatalog {
 }
 
 /// One non-empty Photos collection (smart album, shared album, or user album).
-struct PhotoCollectionItem: Identifiable, Hashable {
+struct PhotoCollectionItem: Identifiable, Hashable, @unchecked Sendable {
     let id: String
     let title: String
     let count: Int
     let coverAsset: PHAsset
     let collection: PHAssetCollection
 
-    static func == (lhs: PhotoCollectionItem, rhs: PhotoCollectionItem) -> Bool { lhs.id == rhs.id }
+    static func == (lhs: PhotoCollectionItem, rhs: PhotoCollectionItem) -> Bool {
+        lhs.id == rhs.id
+            && lhs.title == rhs.title
+            && lhs.count == rhs.count
+            && lhs.coverAsset.localIdentifier == rhs.coverAsset.localIdentifier
+    }
+
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
-/// Loads smart albums, shared albums and user albums from PhotoKit.
+/// Loads smart albums, shared albums and user albums from PhotoKit off the main thread.
 @MainActor
-final class PhotoCollectionsModel: ObservableObject {
+final class PhotoCollectionsModel: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
     @Published private(set) var sections: [PhotoCollectionSection<PhotoCollectionItem>] = []
     @Published private(set) var isLoading = true
+    private var reloadTask: Task<Void, Never>?
 
-    private static let smartSubtypes: [PHAssetCollectionSubtype] = [
+    nonisolated private static let smartSubtypes: [PHAssetCollectionSubtype] = [
         .smartAlbumUserLibrary,
         .smartAlbumFavorites,
         .smartAlbumRecentlyAdded,
@@ -80,17 +82,30 @@ final class PhotoCollectionsModel: ObservableObject {
         .smartAlbumScreenshots
     ]
 
-    init() {
-        reload()
+    override init() {
+        super.init()
+        PHPhotoLibrary.shared().register(self)
+    }
+
+    deinit {
+        PHPhotoLibrary.shared().unregisterChangeObserver(self)
     }
 
     func reload() {
-        Task.detached(priority: .userInitiated) {
+        reloadTask?.cancel()
+        reloadTask = Task.detached(priority: .userInitiated) { [weak self] in
             let loaded = Self.loadSections()
+            guard !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
                 self?.sections = loaded
                 self?.isLoading = false
             }
+        }
+    }
+
+    nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
+        Task { @MainActor [weak self] in
+            self?.reload()
         }
     }
 
@@ -115,7 +130,8 @@ final class PhotoCollectionsModel: ObservableObject {
             let assets = PHAsset.fetchAssets(in: collection, options: assetOptions)
             guard assets.count > 0, let cover = assets.lastObject else { return }
             let title = collection.localizedTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let displayTitle = (title?.isEmpty == false) ? (title ?? "") : "Album"
+            let fallbackTitle = NSLocalizedString("Album", comment: "")
+            let displayTitle = (title?.isEmpty == false) ? (title ?? fallbackTitle) : fallbackTitle
             items.append(PhotoCollectionItem(
                 id: collection.localIdentifier,
                 title: displayTitle,

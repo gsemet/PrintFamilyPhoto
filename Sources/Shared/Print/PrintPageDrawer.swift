@@ -75,30 +75,7 @@ enum PrintPageDrawer {
         context: CGContext
     ) {
         let text = (style == .vintageAmber) ? rawText.uppercased(with: locale) : rawText
-        let font = dateFont(for: style, size: layout.dateFontSize)
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
-        ]
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
-        var ascent: CGFloat = 0
-        var descent: CGFloat = 0
-        var leading: CGFloat = 0
-        let lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
-
-        let padX: CGFloat = (style == .frostedPill) ? layout.dateFontSize * 0.65 : layout.dateOutlineWidth / 2
-        let xOrigin = alignedX(lineWidth: lineWidth, in: layout.dateRect, alignment: layout.dateAlignment, inset: padX)
-        let baselineY = verticalBaseline(ascent: ascent, descent: descent, layout: layout, style: style)
-        let position = CGPoint(x: xOrigin, y: baselineY)
-
-        let metrics = DateLineMetrics(
-            line: line,
-            position: position,
-            lineWidth: lineWidth,
-            ascent: ascent,
-            descent: descent,
-            fontSize: layout.dateFontSize
-        )
+        let metrics = measureFittedLine(text: text, layout: layout, style: style)
 
         context.saveGState()
         context.setShouldAntialias(true)
@@ -122,9 +99,42 @@ enum PrintPageDrawer {
         case .frostedPill:
             drawFrostedPill(metrics, context: context)
         case .whiteStrip:
-            drawFilledLine(line, at: position, color: UIColor(white: 0.22, alpha: 1.0), context: context)
+            drawFilledLine(metrics.line, at: metrics.position,
+                           color: UIColor(white: 0.22, alpha: 1.0), context: context)
         }
         context.restoreGState()
+    }
+
+    private static func measureFittedLine(
+        text: String,
+        layout: PrintLayout,
+        style: DateRenderStyle
+    ) -> DateLineMetrics {
+        var fontSize = layout.dateFontSize
+        var line = makeLine(text: text, style: style, size: fontSize)
+        var ascent: CGFloat = 0
+        var descent: CGFloat = 0
+        var leading: CGFloat = 0
+        var lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+
+        var padX: CGFloat = (style == .frostedPill) ? fontSize * 0.65 : layout.dateOutlineWidth / 2
+        let availableWidth = max(1, layout.dateRect.width - 2 * padX)
+        if lineWidth > availableWidth {
+            fontSize *= max(0.55, availableWidth / lineWidth)
+            padX = (style == .frostedPill) ? fontSize * 0.65 : layout.dateOutlineWidth / 2
+            line = makeLine(text: text, style: style, size: fontSize)
+            lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+        }
+        let xOrigin = alignedX(lineWidth: lineWidth, in: layout.dateRect, alignment: layout.dateAlignment, inset: padX)
+        let baselineY = verticalBaseline(ascent: ascent, descent: descent, layout: layout, style: style)
+        return DateLineMetrics(
+            line: line,
+            position: CGPoint(x: xOrigin, y: baselineY),
+            lineWidth: lineWidth,
+            ascent: ascent,
+            descent: descent,
+            fontSize: fontSize
+        )
     }
 
     private struct DateLineMetrics {
@@ -134,6 +144,15 @@ enum PrintPageDrawer {
         let ascent: CGFloat
         let descent: CGFloat
         let fontSize: CGFloat
+    }
+
+    private static func makeLine(text: String, style: DateRenderStyle, size: CGFloat) -> CTLine {
+        let font = dateFont(for: style, size: size)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
+        ]
+        return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
     }
 
     private static func dateFont(for style: DateRenderStyle, size: CGFloat) -> UIFont {
