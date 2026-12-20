@@ -50,3 +50,11 @@ ci-check: check-assets lint test test-tsan build-device
 # Build the static GitHub Pages showcase & test report locally into build/pages.
 build-pages:
     python3 scripts/build-pages.py --out build/pages
+
+# Bump MARKETING_VERSION & CURRENT_PROJECT_VERSION in project.yml and commit (e.g. `just version 1.0.1`).
+version *args:
+    python3 scripts/bump-version.py {{args}}
+
+# Verify main CI is green, create annotated tag v<MARKETING_VERSION> and push it (pass `--wait` to wait for CI).
+release-tag *args:
+    scripts/release-tag.sh {{args}}
