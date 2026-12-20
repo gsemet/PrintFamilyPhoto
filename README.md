@@ -8,6 +8,12 @@
   A simple native iPhone app (SwiftUI, iOS 17+) to print family photos with their capture date — straight to AirPrint, without touching your library.
 </p>
 
+<p align="center">
+  <a href="https://gsemet.github.io/PrintFamilyPhoto/"><strong>Live Demo, Screenshots &amp; Automated iOS Simulator Test Report</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://gsemet.github.io/PrintFamilyPhoto/privacy.html">Privacy Policy</a>
+</p>
+
 ---
 
 ## Why this app exists
@@ -40,9 +46,11 @@ Before building this, I looked for an iPhone app that would just let me pick a f
 
 ---
 
-## Demos
+## Demos & Live Simulator Report
 
-Short vertical recordings (with captions and a step-by-step storyboard) live in [`docs/demo/`](docs/demo/README.md):
+Watch the recorded demos, browse screenshots, and inspect the latest automated iOS Simulator test report live on **[GitHub Pages](https://gsemet.github.io/PrintFamilyPhoto/)**.
+
+Short vertical recordings (with captions and a step-by-step storyboard) also live in [`docs/demo/`](docs/demo/README.md):
 
 - **Use Case 1 — From the app:** [`docs/demo/use-case-1-print-from-app.mp4`](docs/demo/use-case-1-print-from-app.mp4)
 - **Use Case 2 — Share from Apple Photos:** [`docs/demo/use-case-2-share-from-photos.mp4`](docs/demo/use-case-2-share-from-photos.mp4)

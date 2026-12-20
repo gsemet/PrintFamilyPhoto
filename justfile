@@ -46,3 +46,7 @@ longgate: check-assets lint test build-device
 
 # Full CI gate, identical to .github/workflows/ci.yml.
 ci-check: check-assets lint test test-tsan build-device
+
+# Build the static GitHub Pages showcase & test report locally into build/pages.
+build-pages:
+    python3 scripts/build-pages.py --out build/pages
