@@ -102,9 +102,33 @@ final class SharedPhotoLoaderTests: XCTestCase {
         let first = try writePhoto(named: "1.jpg", exifDate: "2025:12:19 11:40:00", creation: nil)
         let second = try writePhoto(named: "2.jpg", exifDate: "2024:01:02 10:00:00", creation: nil)
         let providers = try [first, second].map { try XCTUnwrap(NSItemProvider(contentsOf: $0)) }
-        let pages = await SharedPhotoLoader.pages(from: providers, locale: english)
+        let staging = SharedPhotoLoader.makeStagingDirectory()
+        defer { SharedPhotoLoader.removeStagingDirectory(staging) }
+        let pages = await SharedPhotoLoader.pages(from: providers, stagingDirectory: staging, locale: english)
         XCTAssertEqual(pages.count, 2)
         XCTAssertEqual(pages.map(\.dateText), ["19 December 2025", "2 January 2024"].map { Optional($0) })
+    }
+
+    func testSharedPagesAreDiskBackedAndCleanedUpWithStaging() async throws {
+        let photo = try writePhoto(
+            named: "batch.jpg",
+            exifDate: "2025:12:19 11:40:00",
+            creation: nil,
+            size: CGSize(width: 200, height: 100),
+            orientation: 6
+        )
+        let provider = try XCTUnwrap(NSItemProvider(contentsOf: photo))
+        let staging = SharedPhotoLoader.makeStagingDirectory()
+        let pages = await SharedPhotoLoader.pages(from: [provider], stagingDirectory: staging, locale: english)
+        let page = try XCTUnwrap(pages.first)
+        XCTAssertEqual(page.imageSize, CGSize(width: 100, height: 200))
+        if case .file(let stagedURL, _, _) = page.source {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: stagedURL.path))
+        } else {
+            XCTFail("Expected disk-backed lazy image source for shared photo")
+        }
+        SharedPhotoLoader.removeStagingDirectory(staging)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
     }
 
     func testNonImageProvidersAreSkipped() async {

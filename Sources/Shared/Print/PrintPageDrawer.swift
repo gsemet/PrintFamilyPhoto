@@ -1,6 +1,15 @@
 import CoreText
 import UIKit
 
+private struct DateLineMetrics {
+    let line: CTLine
+    let position: CGPoint
+    let lineWidth: CGFloat
+    let ascent: CGFloat
+    let descent: CGFloat
+    let fontSize: CGFloat
+}
+
 /// Draws a `PrintPage` using `PrintLayout`. Used by both the AirPrint renderer and the preview.
 enum PrintPageDrawer {
     /// Print resolution scale (300 DPI expressed over 72 pt/in).
@@ -11,9 +20,10 @@ enum PrintPageDrawer {
         page: PrintPage,
         in pageRect: CGRect,
         settings: DateStampSettings = DateStampSettings(),
-        context: CGContext
+        context: CGContext,
+        maxPixelSize: Int? = nil
     ) {
-        let layout = PrintLayout(pageSize: pageRect.size, photoSize: page.image.size, settings: settings)
+        let layout = PrintLayout(pageSize: pageRect.size, photoSize: page.imageSize, settings: settings)
 
         context.saveGState()
         context.translateBy(x: pageRect.minX, y: pageRect.minY)
@@ -26,9 +36,13 @@ enum PrintPageDrawer {
 
         context.saveGState()
         context.clip(to: layout.photoClipRect)
-        UIGraphicsPushContext(context)
-        page.image.draw(in: layout.photoRect)
-        UIGraphicsPopContext()
+        autoreleasepool {
+            if let image = page.loadImage(maxPixelSize: maxPixelSize) {
+                UIGraphicsPushContext(context)
+                image.draw(in: layout.photoRect)
+                UIGraphicsPopContext()
+            }
+        }
         context.restoreGState()
 
         if let stripRect = layout.stripRect {
@@ -52,11 +66,18 @@ enum PrintPageDrawer {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         format.opaque = true
+        let maxPixelSide = Int(ceil(max(pageSize.width, pageSize.height) * scale))
         return UIGraphicsImageRenderer(size: pageSize, format: format).image { rendererContext in
             let rect = CGRect(origin: .zero, size: pageSize)
             UIColor.white.setFill()
             rendererContext.fill(rect)
-            draw(page: page, in: rect, settings: settings, context: rendererContext.cgContext)
+            draw(
+                page: page,
+                in: rect,
+                settings: settings,
+                context: rendererContext.cgContext,
+                maxPixelSize: maxPixelSide
+            )
         }
     }
 
@@ -135,15 +156,6 @@ enum PrintPageDrawer {
             descent: descent,
             fontSize: fontSize
         )
-    }
-
-    private struct DateLineMetrics {
-        let line: CTLine
-        let position: CGPoint
-        let lineWidth: CGFloat
-        let ascent: CGFloat
-        let descent: CGFloat
-        let fontSize: CGFloat
     }
 
     private static func makeLine(text: String, style: DateRenderStyle, size: CGFloat) -> CTLine {

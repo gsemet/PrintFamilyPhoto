@@ -14,7 +14,7 @@ struct LibraryTabView: View {
                 .tabItem {
                     Label("Photos", systemImage: "photo.on.rectangle")
                 }
-            PhotoCollectionsView()
+            PhotoCollectionsView(isLimitedAccess: isLimitedAccess)
                 .tabItem {
                     Label("Collections", systemImage: "rectangle.stack")
                 }

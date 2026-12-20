@@ -1,5 +1,4 @@
 import Photos
-import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -28,6 +27,7 @@ struct PhotoGridContentView: View {
     @StateObject private var model: PhotoGridModel
     @State private var openedItem: PhotoItem?
     @State private var printBatch: PrintBatch?
+    @State private var showingAbout = false
     @State private var visibleDateLabel: String?
     private let defaultTitle: String
     private let localizeDefaultTitle: Bool
@@ -56,7 +56,6 @@ struct PhotoGridContentView: View {
                     onToggle: { model.selection.toggle($0) },
                     onVisibleDateChange: { visibleDateLabel = $0 }
                 )
-                .ignoresSafeArea(edges: .horizontal)
                 .overlay(alignment: .topLeading) {
                     if let visibleDateLabel {
                         Text(visibleDateLabel)
@@ -80,7 +79,13 @@ struct PhotoGridContentView: View {
         .toolbar { toolbarContent }
         .toolbar(model.selection.isSelecting ? .hidden : .visible, for: .tabBar)
         .sheet(item: $printBatch) { batch in
-            PrintPreviewView(model: PrintPreviewModel(assets: batch.items.map(\.asset)))
+            PrintPreviewView(
+                model: PrintPreviewModel(assets: batch.items.map(\.asset)),
+                hostControllerProvider: ActiveWindowPresenter.topViewController
+            )
+        }
+        .sheet(isPresented: $showingAbout) {
+            AboutView()
         }
     }
 
@@ -97,6 +102,16 @@ struct PhotoGridContentView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        if localizeDefaultTitle && !model.selection.isSelecting {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    showingAbout = true
+                } label: {
+                    Image(systemName: "info.circle")
+                }
+                .accessibilityLabel("About")
+            }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             if model.selection.isSelecting {
                 Button("Cancel") { model.selection.cancel() }
@@ -116,32 +131,5 @@ struct PhotoGridContentView: View {
                 .disabled(!model.selection.canPrint)
             }
         }
-    }
-}
-
-/// Compact bar shown when the user granted Limited Photo Library access, letting them add/change photos.
-private struct LimitedAccessBanner: View {
-    var body: some View {
-        HStack {
-            Text("Limited photo access")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Manage") {
-                presentLimitedPicker()
-            }
-            .font(.footnote.weight(.semibold))
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(Color(.secondarySystemBackground))
-    }
-
-    private func presentLimitedPicker() {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let root = scenes.first?.keyWindow?.rootViewController else { return }
-        var top = root
-        while let presented = top.presentedViewController { top = presented }
-        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: top)
     }
 }
