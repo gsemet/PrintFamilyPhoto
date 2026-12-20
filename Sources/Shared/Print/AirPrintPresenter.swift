@@ -55,7 +55,18 @@ final class AirPrintPresenter: NSObject, ObservableObject, UIPrintInteractionCon
         }
 
         if let hostView = parentViewController?.view {
-            controller.present(from: hostView.bounds, in: hostView, animated: true, completionHandler: finish)
+            let anchor: CGRect
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                anchor = CGRect(
+                    x: hostView.bounds.midX,
+                    y: max(hostView.bounds.minY, hostView.bounds.maxY - 64),
+                    width: 1,
+                    height: 1
+                )
+            } else {
+                anchor = hostView.bounds
+            }
+            controller.present(from: anchor, in: hostView, animated: true, completionHandler: finish)
         } else {
             controller.present(animated: true, completionHandler: finish)
         }

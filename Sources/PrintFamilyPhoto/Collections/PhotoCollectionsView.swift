@@ -10,8 +10,7 @@ struct PhotoCollectionsView: View {
     }
 
     private let columns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14)
+        GridItem(.adaptive(minimum: 155, maximum: 240), spacing: 14)
     ]
 
     var body: some View {

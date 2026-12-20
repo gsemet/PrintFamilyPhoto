@@ -50,22 +50,37 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         }
     }
 
-    /// Compositional 3-column square grid with exact fractional width (no 1 pt trailing rounding gap).
+    /// Adaptive square grid column count matching stock Photos across iPhone, iPhone Duo, and iPad.
+    static func columnCount(for width: CGFloat) -> Int {
+        switch width {
+        case ..<500: return 3
+        case 500..<680: return 4
+        case 680..<900: return 5
+        case 900..<1150: return 6
+        default: return 7
+        }
+    }
+
+    /// Adaptive compositional square grid that reflows seamlessly on rotation, Duo fold/unfold, and iPad Split View.
     private static func makeLayout() -> UICollectionViewCompositionalLayout {
-        let itemSize = NSCollectionLayoutSize(
-            widthDimension: .fractionalWidth(1.0 / 3.0),
-            heightDimension: .fractionalWidth(1.0 / 3.0)
-        )
-        let item = NSCollectionLayoutItem(layoutSize: itemSize)
-        let groupSize = NSCollectionLayoutSize(
-            widthDimension: .fractionalWidth(1.0),
-            heightDimension: .fractionalWidth(1.0 / 3.0)
-        )
-        let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize, subitems: [item])
-        group.interItemSpacing = .fixed(1)
-        let section = NSCollectionLayoutSection(group: group)
-        section.interGroupSpacing = 1
-        return UICollectionViewCompositionalLayout(section: section)
+        UICollectionViewCompositionalLayout { _, environment in
+            let columns = columnCount(for: environment.container.effectiveContentSize.width)
+            let fraction = 1.0 / CGFloat(columns)
+            let itemSize = NSCollectionLayoutSize(
+                widthDimension: .fractionalWidth(fraction),
+                heightDimension: .fractionalWidth(fraction)
+            )
+            let item = NSCollectionLayoutItem(layoutSize: itemSize)
+            let groupSize = NSCollectionLayoutSize(
+                widthDimension: .fractionalWidth(1.0),
+                heightDimension: .fractionalWidth(fraction)
+            )
+            let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize, subitems: [item])
+            group.interItemSpacing = .fixed(1)
+            let section = NSCollectionLayoutSection(group: group)
+            section.interGroupSpacing = 1
+            return section
+        }
     }
 
     @MainActor
@@ -101,7 +116,8 @@ struct PhotoCollectionGridView: UIViewRepresentable {
             if abs(width - lastWidth) > 0.5 || abs(resolvedScale - lastScale) > 0.01 {
                 lastWidth = width
                 lastScale = resolvedScale
-                thumbnailPixelSide = ((width - 2) / 3) * resolvedScale
+                let columns = CGFloat(PhotoCollectionGridView.columnCount(for: width))
+                thumbnailPixelSide = ((width - (columns - 1)) / columns) * resolvedScale
             }
             scheduleScrollToBottom(in: collectionView)
         }
