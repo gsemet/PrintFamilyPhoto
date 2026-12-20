@@ -33,12 +33,21 @@ record() { # $1 = video name, $2 = test name, $3 = marker prefix (a or b)
   rm -rf /tmp/pfp-markers
   xcrun simctl io "$udid" recordVideo --codec h264 --force "build/$1-raw.mp4" > "build/$1-rec.log" 2>&1 &
   local recorder=$!
-  sleep 2
   # The recorder logs "Recording started" the moment the video begins: that file's time is the video's
-  # time zero, which the test's marks (wall-clock times) are measured from. Measured on the clips, the
-  # video's time zero is about 3 s after that line, so the marks are moved earlier in the video by that much.
+  # time zero, which the test's marks (wall-clock times) are measured from. A slow runner logs it late:
+  # wait for it, up to 30 s. Measured on the clips, the video's time zero is about 3 s after that line,
+  # so the marks are moved earlier in the video by that much.
+  local waited=0
+  until grep -q "Recording started" "build/$1-rec.log"; do
+    if [ "$waited" -ge 60 ]; then
+      echo "The recorder did not log \"Recording started\" within 30 s" >&2
+      kill -INT "$recorder" 2>/dev/null || true
+      return 1
+    fi
+    sleep 0.5
+    waited=$((waited + 1))
+  done
   local began; began="$(python3 -c "import os,sys; print(os.path.getmtime(sys.argv[1]) + 3)" "build/$1-rec.log")"
-  grep -q "Recording started" "build/$1-rec.log" || { echo "The recorder did not start" >&2; return 1; }
   local status=0
   run_tests "$1-raw" "-only-testing:PrintFamilyPhotoUITests/DemoTests/$2" || status=$?
   sleep 1
@@ -48,7 +57,7 @@ record() { # $1 = video name, $2 = test name, $3 = marker prefix (a or b)
   return "$status"
 }
 
-# Cuts the recording to the part between the test's start and end marks (a margin of a fraction of a second),
+# Cuts the recording to the part between the test's start and end marks (the start is 1 s after its mark, so that no frame from before it, such as a fading dialog, is kept),
 # then shrinks it: a short 540 px wide clip is enough for a pull request.
 trim_video() { # $1 = raw video, $2 = output, $3 = recording start time, $4 = marker prefix
   local start end
