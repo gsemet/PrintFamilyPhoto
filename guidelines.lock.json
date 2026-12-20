@@ -4,7 +4,7 @@
   "lock_format": "ai-guidelines",
   "lock_format_version": 1,
   "manager_version": "0.1.0",
-  "generated_at": "2026-12-20T14:50:37Z",
+  "generated_at": "2026-12-20T15:33:25Z",
   "guidelines": [
     {
       "expression": "gsemet/ai-guidelines-registry",
@@ -14,7 +14,7 @@
       "path": "SWE/Git/Git_Commit_Message",
       "reference_kind": "branch",
       "commit": "6555888bf55c82cbe085c57f56bf7de3a0d041b2",
-      "captured_at": "2026-12-20T14:50:37Z",
+      "captured_at": "2026-12-20T15:33:25Z",
       "target_path": ".github/guidelines",
       "files": [
         {
@@ -34,7 +34,7 @@
       "reference_kind": "branch",
       "resolved_ref": "feat/github-pull-request-guideline",
       "commit": "36a5ff658987e91cd6a2fac3809dc451bfa446e3",
-      "captured_at": "2026-12-20T14:50:37Z",
+      "captured_at": "2026-12-20T15:33:25Z",
       "target_path": ".github/guidelines",
       "files": [
         {
