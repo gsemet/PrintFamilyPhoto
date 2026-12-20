@@ -79,6 +79,10 @@ final class PhotoCollectionsModel: NSObject, ObservableObject, PHPhotoLibraryCha
         .smartAlbumSelfPortraits,
         .smartAlbumLivePhotos,
         .smartAlbumPanoramas,
+        .smartAlbumBursts,
+        .smartAlbumRAW,
+        .smartAlbumLongExposures,
+        .smartAlbumAnimated,
         .smartAlbumScreenshots
     ]
 
@@ -110,12 +114,16 @@ final class PhotoCollectionsModel: NSObject, ObservableObject, PHPhotoLibraryCha
     }
 
     nonisolated private static func loadSections() -> [PhotoCollectionSection<PhotoCollectionItem>] {
-        let smart = smartSubtypes.flatMap { fetch(type: .smartAlbum, subtype: $0) }
-        let shared = fetch(type: .album, subtype: .albumCloudShared)
-        let user = fetch(type: .album, subtype: .albumRegular)
-            + fetch(type: .album, subtype: .albumSyncedAlbum)
-            + fetch(type: .album, subtype: .albumImported)
+        let smart = deduplicated(smartSubtypes.flatMap { fetch(type: .smartAlbum, subtype: $0) })
+        let allAlbums = fetch(type: .album, subtype: .any)
+        let shared = deduplicated(allAlbums.filter { $0.collection.assetCollectionSubtype == .albumCloudShared })
+        let user = deduplicated(allAlbums.filter { $0.collection.assetCollectionSubtype != .albumCloudShared })
         return PhotoCollectionCatalog.buildSections(smart: smart, shared: shared, user: user) { $0.count }
+    }
+
+    nonisolated private static func deduplicated(_ items: [PhotoCollectionItem]) -> [PhotoCollectionItem] {
+        var seen = Set<String>()
+        return items.filter { seen.insert($0.id).inserted }
     }
 
     nonisolated private static func fetch(type: PHAssetCollectionType,

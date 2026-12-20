@@ -28,6 +28,7 @@ struct PhotoGridContentView: View {
     @StateObject private var model: PhotoGridModel
     @State private var openedItem: PhotoItem?
     @State private var printBatch: PrintBatch?
+    @State private var visibleDateLabel: String?
     private let defaultTitle: String
     private let localizeDefaultTitle: Bool
     private let isLimitedAccess: Bool
@@ -52,9 +53,23 @@ struct PhotoGridContentView: View {
                     fetchResult: model.fetchResult,
                     selection: model.selection,
                     onOpen: { openedItem = $0 },
-                    onToggle: { model.selection.toggle($0) }
+                    onToggle: { model.selection.toggle($0) },
+                    onVisibleDateChange: { visibleDateLabel = $0 }
                 )
                 .ignoresSafeArea(edges: .horizontal)
+                .overlay(alignment: .topLeading) {
+                    if let visibleDateLabel {
+                        Text(visibleDateLabel)
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                            .padding(.top, 8)
+                            .padding(.leading, 12)
+                            .allowsHitTesting(false)
+                    }
+                }
             }
         }
         .navigationTitle(navigationTitleText)
