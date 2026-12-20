@@ -31,6 +31,9 @@ final class PrintDateTests: XCTestCase {
     func testLongDateInFrench() {
         let text = PrintDate.text(capture: capture, creation: nil, locale: Locale(identifier: "fr_FR"), timeZone: utc)
         XCTAssertEqual(text, "19 décembre 2025")
+        let oct = Date(timeIntervalSince1970: 1_698_753_600) // 2023-10-31 12:00 UTC
+        let octText = PrintDate.text(capture: oct, creation: nil, locale: Locale(identifier: "fr_FR"), timeZone: utc)
+        XCTAssertEqual(octText, "31 octobre 2023")
     }
 
     func testReaderSeamUsesCaptureDate() async {
