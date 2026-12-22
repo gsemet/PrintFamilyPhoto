@@ -3,7 +3,7 @@ name: Release
 # Runs when a semantic version tag (`vX.Y.Z`) is pushed to main.
 # 1. Validates tag == MARKETING_VERSION, runs asset/lint/device-build checks, and publishes a GitHub Release.
 # 2. Uploads a signed archive to App Store Connect / TestFlight once repository variable
-#    APP_STORE_UPLOAD_ENABLED=true and Apple signing secrets are configured.
+#    APP_STORE_UPLOAD_ENABLED=true and App Store Connect API key secrets are configured (cloud-managed signing).
 
 on:
   push:
@@ -68,70 +68,26 @@ jobs:
         run: brew install xcodegen just
       - name: Generate project
         run: just generate
-      - name: Import signing certificate and App Store provisioning profiles
-        id: signing
-        env:
-          DIST_CERT_B64: ${{ secrets.APPLE_DIST_CERT_BASE64 }}
-          DIST_CERT_PWD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
-          APP_PROFILE_B64: ${{ secrets.APPLE_APP_PROFILE_BASE64 }}
-          SHARE_PROFILE_B64: ${{ secrets.APPLE_SHARE_PROFILE_BASE64 }}
-          ASC_KEY_B64: ${{ secrets.ASC_API_KEY_BASE64 }}
-        run: |
-          set -euo pipefail
-          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-          KEYCHAIN_PWD="$(openssl rand -hex 16)"
-          security create-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH"
-
-          echo "$DIST_CERT_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
-          security import "$RUNNER_TEMP/dist.p12" -P "$DIST_CERT_PWD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PWD" "$KEYCHAIN_PATH"
-
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          install_profile() {
-            local b64="$1" label="$2"
-            local tmp="$RUNNER_TEMP/$label.mobileprovision"
-            echo "$b64" | base64 --decode > "$tmp"
-            local plist="$RUNNER_TEMP/$label.plist"
-            security cms -D -i "$tmp" > "$plist"
-            local uuid name
-            uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$plist")"
-            name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$plist")"
-            cp "$tmp" "$HOME/Library/MobileDevice/Provisioning Profiles/$uuid.mobileprovision"
-            echo "${label}_name=$name" >> "$GITHUB_OUTPUT"
-          }
-          install_profile "$APP_PROFILE_B64" "app_profile"
-          install_profile "$SHARE_PROFILE_B64" "share_profile"
-
-          echo "$ASC_KEY_B64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
-      - name: Archive and upload to App Store Connect
+      - name: Archive and upload to App Store Connect (cloud-managed signing)
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID || 'net.xeberon.PrintFamilyPhoto' }}
+          ASC_KEY_B64: ${{ secrets.ASC_API_KEY_BASE64 }}
           ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
         run: |
           set -euo pipefail
-          SHARE_BUNDLE_ID="${APP_BUNDLE_ID}.Share"
-          python3 - "$TEAM_ID" "$APP_BUNDLE_ID" "$SHARE_BUNDLE_ID" \
-            "${{ steps.signing.outputs.app_profile_name }}" \
-            "${{ steps.signing.outputs.share_profile_name }}" <<'PY'
-          import pathlib, sys
-          team, app_id, share_id, app_prof, share_prof = sys.argv[1:6]
-          text = pathlib.Path("scripts/ExportOptions.plist.template").read_text(encoding="utf-8")
-          for k, v in (
-              ("__APPLE_TEAM_ID__", team),
-              ("__APP_BUNDLE_ID__", app_id),
-              ("__SHARE_BUNDLE_ID__", share_id),
-              ("__APP_PROFILE_NAME__", app_prof),
-              ("__SHARE_PROFILE_NAME__", share_prof),
-          ):
-              text = text.replace(k, v)
-          pathlib.Path("build/ExportOptions.plist").parent.mkdir(parents=True, exist_ok=True)
-          pathlib.Path("build/ExportOptions.plist").write_text(text, encoding="utf-8")
-          PY
+          KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          echo "$ASC_KEY_B64" | base64 --decode > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          AUTH_ARGS=(
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$KEY_PATH"
+            -authenticationKeyID "$ASC_KEY_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          )
+
+          sed "s/__APPLE_TEAM_ID__/$TEAM_ID/" scripts/ExportOptions.plist.template \
+            > "$RUNNER_TEMP/ExportOptions.plist"
 
           xcodebuild archive \
             -project PrintFamilyPhoto.xcodeproj \
@@ -140,18 +96,14 @@ jobs:
             -destination "generic/platform=iOS" \
             -archivePath build/PrintFamilyPhoto.xcarchive \
             DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Apple Distribution"
+            CODE_SIGN_STYLE=Automatic \
+            "${AUTH_ARGS[@]}"
 
           xcodebuild -exportArchive \
             -archivePath build/PrintFamilyPhoto.xcarchive \
             -exportPath build/export \
-            -exportOptionsPlist build/ExportOptions.plist \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            "${AUTH_ARGS[@]}"
       - name: Clean up signing artifacts
         if: always()
-        run: |
-          security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/AuthKey.p8"
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/ExportOptions.plist"

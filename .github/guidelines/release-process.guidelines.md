@@ -52,19 +52,19 @@ Pushing `vX.Y.Z` triggers `.github/workflows/release.yml`:
 
 ## 5. Activating App Store Connect uploads (one-time setup)
 
-Once your Apple Developer account and final Bundle IDs (`<bundle-id>` and `<bundle-id>.Share`) are ready:
+Uploads use **cloud-managed signing**: Xcode creates and fetches the Apple Distribution certificate
+and the App Store provisioning profiles through an App Store Connect API key, so no `.p12` or
+profile is stored in GitHub.
 
-1. Create both explicit App IDs on `developer.apple.com`, create the App Store Connect record, and generate an **Apple Distribution** certificate (`.p12`), two **App Store** provisioning profiles (app + `.Share`), and an **App Store Connect API Key** (`.p8`).
+1. Create an **App Store Connect API Key** (`.p8`, role Admin, required for cloud-managed
+   distribution signing) and the App Store Connect record for `<bundle-id>` and
+   `<bundle-id>.Share`. The explicit App IDs are created on the first upload, or on
+   `developer.apple.com` beforehand.
 2. Add these **GitHub Repository Secrets** (never commit any of them):
    - `APPLE_TEAM_ID` — 10-character Apple Developer Team ID
-   - `APPLE_DIST_CERT_BASE64` — base64-encoded `.p12` Apple Distribution certificate
-   - `APPLE_DIST_CERT_PASSWORD` — password for the `.p12`
-   - `APPLE_APP_PROFILE_BASE64` — base64-encoded App Store `.mobileprovision` for the main app
-   - `APPLE_SHARE_PROFILE_BASE64` — base64-encoded App Store `.mobileprovision` for the `.Share` extension
-   - `ASC_API_KEY_BASE64` — base64-encoded `.p8` App Store Connect API key
+   - `ASC_API_KEY_BASE64` — base64-encoded `.p8` App Store Connect API key (no line breaks)
    - `ASC_API_KEY_ID` — Key ID of the `.p8` key
    - `ASC_API_ISSUER_ID` — Issuer ID from App Store Connect
-3. Set **GitHub Repository Variables**:
-   - `APP_STORE_UPLOAD_ENABLED` = `true`
-   - `APP_BUNDLE_ID` = your final Bundle ID (defaults to `net.xeberon.PrintFamilyPhoto` if omitted)
-4. For local Xcode archives, copy `LocalSigning.xcconfig.example` to `LocalSigning.xcconfig` (git-ignored) and fill in your Team ID locally.
+3. Set the **GitHub Repository Variable** `APP_STORE_UPLOAD_ENABLED` = `true`.
+4. For local Xcode archives, copy `LocalSigning.xcconfig.example` to `LocalSigning.xcconfig`
+   (git-ignored) and fill in your Team ID locally.
