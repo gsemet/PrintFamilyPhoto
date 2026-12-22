@@ -41,7 +41,7 @@ just test               # run unit tests with code coverage on the iOS Simulator
 just test-tsan          # run unit tests under Thread Sanitizer
 just build-device       # build unsigned Release for iphoneos
 just longgate           # full local gate (check-assets, lint, test, build-device)
-just ci-check           # full CI gate (check-assets, lint, test, test-tsan, build-device)
+just ci-check           # full CI gate (check-assets, lint, test-tsan, build-device)
 just version X.Y.Z      # bump MARKETING_VERSION & build number and create the release commit
 just release-tag        # verify clean main + green CI, create and push annotated tag vX.Y.Z
 just build-pages        # build static GitHub Pages showcase & simulator report locally
