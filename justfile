@@ -58,3 +58,7 @@ version *args:
 # Verify main CI is green, create annotated tag v<MARKETING_VERSION> and push it (pass `--wait` to wait for CI).
 release-tag *args:
     scripts/release-tag.sh {{args}}
+
+# Local fallback for the CI App Store upload: sign and export a tag to build/ (add `--upload` to send it).
+release-upload-local *args:
+    scripts/release-upload-local.sh {{args}}
