@@ -1,6 +1,6 @@
 ---
 name: PrintFamilyPhoto Release Process Guideline
-version: 1.0
+version: 1.1
 description: Step-by-step release procedure for versioning, CI verification, tagging, and App Store Connect uploads
 metadata:
   owner: Gaetan Semet
@@ -50,7 +50,34 @@ Pushing `vX.Y.Z` triggers `.github/workflows/release.yml`:
 1. **`github-release`** always runs: verifies the tag matches `project.yml`, runs `just check-assets`, `just lint`, and `just build-device`, then creates the GitHub Release with generated release notes.
 2. **`app-store-upload`** runs automatically when repository variable `APP_STORE_UPLOAD_ENABLED` is set to `true`, building a signed `.xcarchive` and uploading directly to TestFlight / App Store Connect.
 
-## 5. Activating App Store Connect uploads (one-time setup)
+## 5. Choose the time and monitor the release
+
+Every job of this process (`build-test` on the PR, `CI` on `main`, `Release`) runs on a GitHub-hosted
+macOS runner. macOS runners are scarce: at busy hours a job can wait in the queue, and GitHub
+**cancels a job that no runner picked up after about 15 minutes**. A cancelled job runs no step
+and blocks the release until someone re-runs it.
+
+1. **Prefer a quiet window.** Start the release around **01:00 (Paris time)**, when the runners are
+   the most available. Avoid the afternoon and the evening, when the queue is the longest.
+   Prepare everything beforehand so only the waiting remains at night: version bump PR opened,
+   `release/vX.Y.Z` up to date, secrets and the `APP_STORE_UPLOAD_ENABLED` variable checked.
+2. **Monitor the release actively, from the PR to the upload.** Whoever runs the release (human or
+   agent) must watch it until the end and never assume a queued job will start by itself:
+   - check the `build-test` check on the release PR, then the `CI` run on `main`, then the
+     `Release` run of the tag, about every 10 minutes;
+   - when a job shows `cancelled` with no step run (no runner), re-run it right away
+     (`gh run rerun <run-id> --failed`), so that the run is never left without a queued job;
+   - when a job fails on a step, read the log (`gh run view <run-id> --log-failed`), find the
+     cause and do not re-run blindly; the usual cause of an upload failure is a missing App Store
+     Connect record for the bundle id;
+   - report the outcome clearly: PR merged, `CI` on `main` green, tag pushed, `github-release`
+     done, `app-store-upload` done.
+3. **Do not tag before `CI` on `main` is green for the merged commit** (see section 3): tagging early
+   only moves the wait to the `Release` run.
+4. The build uploaded to App Store Connect appears in TestFlight after Apple has processed it
+   (a few minutes to an hour). Submitting it for App Review stays a separate, manual step.
+
+## 6. Activating App Store Connect uploads (one-time setup)
 
 Uploads use **cloud-managed signing**: Xcode creates and fetches the Apple Distribution certificate
 and the App Store provisioning profiles through an App Store Connect API key, so no `.p12` or
