@@ -1,6 +1,6 @@
 ---
 name: PrintFamilyPhoto Release Process Guideline
-version: 1.1
+version: 1.2
 description: Step-by-step release procedure for versioning, CI verification, tagging, and App Store Connect uploads
 metadata:
   owner: Gaetan Semet
@@ -95,3 +95,23 @@ profile is stored in GitHub.
 3. Set the **GitHub Repository Variable** `APP_STORE_UPLOAD_ENABLED` = `true`.
 4. For local Xcode archives, copy `LocalSigning.xcconfig.example` to `LocalSigning.xcconfig`
    (git-ignored) and fill in your Team ID locally.
+
+## 7. Fallback: publish from a Mac when CI cannot
+
+The GitHub Release does not depend on the App Store upload: `github-release` runs first and always,
+and `app-store-upload` only needs it. If the upload job fails or cannot get a macOS runner, the
+GitHub Release is still complete, and the build can be signed and uploaded later from a Mac:
+
+```text
+just release-upload-local vX.Y.Z            # archive + sign + export to build/release-vX.Y.Z (nothing is uploaded)
+just release-upload-local vX.Y.Z --upload   # same, then upload to App Store Connect (asks to confirm; --yes skips)
+```
+
+The script builds the tag in a temporary worktree and signs with the same API key and cloud-managed
+signing as CI. It reads the credentials from the environment (`APPLE_TEAM_ID`, `ASC_API_KEY_ID`,
+`ASC_API_ISSUER_ID`, and `ASC_API_KEY_PATH` or `ASC_API_KEY_BASE64`) or from a git-ignored SOPS vault,
+`.secrets/apple.sops.yaml`, with the keys `team_id`, `issuer_id`, `key_id` and `key_p8_base64`.
+The vault is encrypted with an age key kept outside the repository (`SOPS_AGE_KEY_FILE`); back that
+key up, because Apple does not let you download the `.p8` a second time. Add `.secrets/` to
+`.git/info/exclude`. Apple rejects an upload whose build number was already used, so a re-upload of
+a tag that CI already uploaded fails.
