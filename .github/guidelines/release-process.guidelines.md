@@ -1,6 +1,6 @@
 ---
 name: PrintFamilyPhoto Release Process Guideline
-version: 1.2
+version: 1.3
 description: Step-by-step release procedure for versioning, CI verification, tagging, and App Store Connect uploads
 metadata:
   owner: Gaetan Semet
@@ -47,13 +47,14 @@ Never push directly to `main`, never force-push, and never tag a commit whose `C
 
 Pushing `vX.Y.Z` triggers `.github/workflows/release.yml`:
 
-1. **`github-release`** always runs: verifies the tag matches `project.yml`, runs `just check-assets`, `just lint`, and `just build-device`, then creates the GitHub Release with generated release notes.
+1. **`github-release`** always runs, on Linux: verifies that the tag matches `project.yml` and that `CI` passed on `main` for the tagged commit, then creates the GitHub Release with generated release notes.
 2. **`app-store-upload`** runs automatically when repository variable `APP_STORE_UPLOAD_ENABLED` is set to `true`, building a signed `.xcarchive` and uploading directly to TestFlight / App Store Connect.
 
 ## 5. Choose the time and monitor the release
 
-Every job of this process (`build-test` on the PR, `CI` on `main`, `Release`) runs on a GitHub-hosted
-macOS runner. macOS runners are scarce: at busy hours a job can wait in the queue, and GitHub
+Two jobs of this process need a GitHub-hosted macOS runner: `build-test` on the release PR and
+`app-store-upload`. `CI` on `main` runs on Linux when the PR already passed `build-test` on the same
+tree (`scripts/ci-scope.sh`), and `github-release` always does. macOS runners are scarce: at busy hours a job can wait in the queue, and GitHub
 **cancels a job that no runner picked up after about 15 minutes**. A cancelled job runs no step
 and blocks the release until someone re-runs it.
 

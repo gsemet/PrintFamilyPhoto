@@ -94,15 +94,7 @@ fi
 echo "OK: AppIcon.png is ${W}x${H}, hasAlpha=${ALPHA}."
 
 echo "==> Checking privacy, signing hygiene and EXIF GPS metadata via ImageIO"
-if git ls-files | grep -qiE '\.mobileprovision$|\.p12$|\.p8$|\.cer$|^LocalSigning\.xcconfig$'; then
-  echo "ERROR: Signing artifact tracked in git"
-  exit 1
-fi
-if git grep -nE 'DEVELOPMENT_TEAM\s*[:=]\s*"?[A-Z0-9]{10}"?|local\.pfp\.' -- ':!scripts/check-assets.sh' >/dev/null 2>&1; then
-  echo "ERROR: Personal signing setting found in tracked files"
-  git grep -nE 'DEVELOPMENT_TEAM\s*[:=]\s*"?[A-Z0-9]{10}"?|local\.pfp\.' -- ':!scripts/check-assets.sh'
-  exit 1
-fi
+scripts/check-hygiene.sh
 
 swift - <<'SWIFT'
 import Foundation

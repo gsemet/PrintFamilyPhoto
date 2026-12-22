@@ -6,6 +6,15 @@ name: Pages
 on:
   push:
     branches: [main]
+    # Only what the published site shows (macOS runners are scarce).
+    paths:
+      - "Sources/**"
+      - "Tests/**"
+      - "docs/demo/**"
+      - PRIVACY.md
+      - project.yml
+      - scripts/build-pages.py
+      - scripts/simulator-fixture.sh
   workflow_dispatch:
 
 permissions:

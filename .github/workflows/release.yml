@@ -1,7 +1,8 @@
 name: Release
 
 # Runs when a semantic version tag (`vX.Y.Z`) is pushed to main.
-# 1. Validates tag == MARKETING_VERSION, runs asset/lint/device-build checks, and publishes a GitHub Release.
+# 1. On Linux: validates tag == MARKETING_VERSION and that CI passed on main for the tagged commit, then
+#    publishes a GitHub Release. It needs no macOS runner, so the release exists even when none is free.
 # 2. Uploads a signed archive to App Store Connect / TestFlight once repository variable
 #    APP_STORE_UPLOAD_ENABLED=true and App Store Connect API key secrets are configured (cloud-managed signing).
 
@@ -15,11 +16,12 @@ on:
         required: true
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
   github-release:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
@@ -27,12 +29,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Install tools
-        run: brew install xcodegen swiftlint just
+          ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Verify tag matches project.yml version
         id: meta
+        env:
+          tag: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
           expected="v$(python3 -c 'import pathlib,re; print(re.search(r"MARKETING_VERSION:\s*\"([^\"]+)\"", pathlib.Path("project.yml").read_text()).group(1))')"
           if [ "$tag" != "$expected" ]; then
             echo "ERROR: Tag $tag does not match project.yml MARKETING_VERSION ($expected)" >&2
@@ -40,11 +42,16 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-      - name: Run release gates (assets, lint, Release device build)
+      - name: Verify CI passed on main for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          just check-assets
-          just lint
-          just build-device
+          sha="$(git rev-parse HEAD)"
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&head_sha=$sha" --jq .total_count)"
+          if [ "$passed" -eq 0 ]; then
+            echo "ERROR: no successful CI run on main for $sha" >&2
+            exit 1
+          fi
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,6 +71,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.github-release.outputs.tag }}
       - name: Install tools
         run: brew install xcodegen just
       - name: Generate project

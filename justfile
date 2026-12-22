@@ -44,8 +44,8 @@ update-guidelines:
 # Fast gate: `just lint`. Long gate: `just longgate` (assets, lint, tests and device Release build).
 longgate: check-assets lint test build-device
 
-# Full CI gate, identical to .github/workflows/ci.yml.
-ci-check: check-assets lint test test-tsan build-device
+# Full CI gate, identical to the macOS path of .github/workflows/ci.yml.
+ci-check: check-assets lint test-tsan build-device
 
 # Build the static GitHub Pages showcase & test report locally into build/pages.
 build-pages:

@@ -1,24 +1,59 @@
 name: CI
 
+# macOS runners are scarce, so `build-test` (required check) uses one only when it has something
+# new to build. Otherwise it runs the repository hygiene check on Linux. See scripts/ci-scope.sh.
+
 on:
   push:
-    branches: [main, "ci/**"]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
-  build-test:
-    runs-on: macos-latest
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      macos: ${{ steps.scope.outputs.macos }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Decide whether a macOS runner is needed
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
+
+  build-test:
+    needs: scope
+    # Runs even when `scope` fails: a skipped required check would count as passed.
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.scope.outputs.macos == 'false' && 'ubuntu-latest' || 'macos-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check repository hygiene
+        run: scripts/check-hygiene.sh
       - name: Install tools
+        if: runner.os == 'macOS'
         run: brew install xcodegen swiftlint just
       - name: Check assets, localizations and privacy
+        if: runner.os == 'macOS'
         run: just check-assets
       - name: Lint
+        if: runner.os == 'macOS'
         run: just lint
-      - name: Build and unit tests (with coverage)
-        run: just test
-      - name: Run unit tests under Thread Sanitizer
+      - name: Build and unit tests (under Thread Sanitizer)
+        if: runner.os == 'macOS'
         run: just test-tsan
       - name: Build Release for iOS device (unsigned)
+        if: runner.os == 'macOS'
         run: just build-device
