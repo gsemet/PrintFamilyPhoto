@@ -36,4 +36,27 @@ final class AirPrintPresenterTests: XCTestCase {
         }
         XCTAssertNil(presenter.printInteractionControllerParentViewController(.shared))
     }
+
+    func testCompletionHandlerCallsBackOnceAndLetsGoOfTheCaller() {
+        final class Pages {}
+        final class Watcher { weak var pages: Pages? }
+        var pages: Pages? = Pages()
+        let watcher = Watcher()
+        watcher.pages = pages
+        var calls: [Bool] = []
+        // The shared print controller keeps the handler after calling it, as this constant does.
+        let handler = AirPrintPresenter.completionHandler { [pages] completed, _ in
+            _ = pages
+            calls.append(completed)
+        }
+        pages = nil
+        XCTAssertNotNil(watcher.pages)
+
+        handler(.shared, true, nil)
+        XCTAssertEqual(calls, [true])
+        XCTAssertNil(watcher.pages)
+
+        handler(.shared, false, nil)
+        XCTAssertEqual(calls, [true])
+    }
 }
