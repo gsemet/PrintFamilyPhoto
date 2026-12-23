@@ -16,8 +16,16 @@ final class PrintPageRenderer: UIPrintPageRenderer {
     override func drawPage(at pageIndex: Int, in printableRect: CGRect) {
         guard pages.indices.contains(pageIndex),
               let context = UIGraphicsGetCurrentContext() else { return }
+        prepareImages(after: pageIndex)
         autoreleasepool {
             PrintPageDrawer.draw(page: pages[pageIndex], in: paperRect, settings: settings, context: context)
+        }
+    }
+
+    /// Decodes the next two pages in the background while this one is drawn.
+    private func prepareImages(after pageIndex: Int) {
+        for page in pages.dropFirst(pageIndex + 1).prefix(2) {
+            DispatchQueue.global(qos: .userInitiated).async { page.prepareImage() }
         }
     }
 }
