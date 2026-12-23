@@ -23,6 +23,9 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         collectionView.dataSource = context.coordinator
         collectionView.delegate = context.coordinator
         collectionView.prefetchDataSource = context.coordinator
+        collectionView.onWillLayout = { [weak coordinator = context.coordinator] view in
+            coordinator?.prepareLayout(in: view)
+        }
         collectionView.onLayoutChange = { [weak coordinator = context.coordinator] view in
             coordinator?.handleLayoutChange(in: view)
         }
@@ -43,6 +46,7 @@ struct PhotoCollectionGridView: UIViewRepresentable {
             coordinator.loader.stopCachingAll()
             coordinator.fetchResult = fetchResult
             coordinator.hasScrolledToBottom = false
+            coordinator.startsAtBottom = false
             collectionView.reloadData()
             coordinator.scheduleScrollToBottom(in: collectionView)
         } else if selectionChanged {
@@ -93,10 +97,13 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         var onToggle: (String) -> Void
         var onVisibleDateChange: (String?) -> Void
         var hasScrolledToBottom = false
+        /// True once a new fetch result has been positioned at its end, before or after its first cells.
+        var startsAtBottom = false
         private var lastWidth: CGFloat = 0
         private var lastScale: CGFloat = 0
         private var thumbnailPixelSide: CGFloat = 360
         private var lastDateLabel: String?
+        private var isPositioning = false
 
         init(
             onOpen: @escaping (PhotoItem) -> Void,
@@ -108,7 +115,30 @@ struct PhotoCollectionGridView: UIViewRepresentable {
             self.onVisibleDateChange = onVisibleDateChange
         }
 
+        /// Runs before cells are created: sets the thumbnail size, and starts a new grid at its newest photos
+        /// so that it does not create and load a first screen of the oldest ones.
+        func prepareLayout(in collectionView: UICollectionView) {
+            updateThumbnailSize(in: collectionView)
+            guard !startsAtBottom, lastWidth > 0, collectionView.bounds.height > 0,
+                  let count = fetchResult?.count, count > 0 else { return }
+            let insets = collectionView.adjustedContentInset
+            let contentHeight = collectionView.collectionViewLayout.collectionViewContentSize.height
+            let bottom = contentHeight + insets.bottom - collectionView.bounds.height
+            guard bottom > -insets.top else { return }
+            // SwiftUI is updating: the date label is published by `scheduleScrollToBottom`, not from here.
+            startsAtBottom = true
+            isPositioning = true
+            collectionView.contentOffset.y = bottom
+            isPositioning = false
+        }
+
         func handleLayoutChange(in collectionView: UICollectionView) {
+            updateThumbnailSize(in: collectionView)
+            guard lastWidth > 0 else { return }
+            scheduleScrollToBottom(in: collectionView)
+        }
+
+        private func updateThumbnailSize(in collectionView: UICollectionView) {
             let width = collectionView.bounds.width
             let scale = collectionView.traitCollection.displayScale
             guard width > 0 else { return }
@@ -119,7 +149,6 @@ struct PhotoCollectionGridView: UIViewRepresentable {
                 let columns = CGFloat(PhotoCollectionGridView.columnCount(for: width))
                 thumbnailPixelSide = ((width - (columns - 1)) / columns) * resolvedScale
             }
-            scheduleScrollToBottom(in: collectionView)
         }
 
         func scheduleScrollToBottom(in collectionView: UICollectionView) {
@@ -132,13 +161,14 @@ struct PhotoCollectionGridView: UIViewRepresentable {
             DispatchQueue.main.async { [weak self, weak collectionView] in
                 guard let self, let collectionView,
                       collectionView.numberOfItems(inSection: 0) > lastIndex.item else { return }
+                self.startsAtBottom = true
                 collectionView.scrollToItem(at: lastIndex, at: .bottom, animated: false)
                 self.updateVisibleDate(in: collectionView)
             }
         }
 
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
-            guard let collectionView = scrollView as? UICollectionView else { return }
+            guard !isPositioning, let collectionView = scrollView as? UICollectionView else { return }
             updateVisibleDate(in: collectionView)
         }
 
@@ -216,9 +246,11 @@ struct PhotoCollectionGridView: UIViewRepresentable {
 
 /// Collection view subclass that notifies the coordinator when bounds or window scale settle.
 private final class PhotoGridCollectionView: UICollectionView {
+    var onWillLayout: ((UICollectionView) -> Void)?
     var onLayoutChange: ((UICollectionView) -> Void)?
 
     override func layoutSubviews() {
+        onWillLayout?(self)
         super.layoutSubviews()
         onLayoutChange?(self)
     }
