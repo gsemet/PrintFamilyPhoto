@@ -3,15 +3,17 @@ import os
 import Photos
 import UIKit
 
-/// Loads a photo's downsampled image and EXIF capture date in a single PhotoKit read,
-/// with task-cancellation support and double-resume protection.
+/// Reads a photo's original data from PhotoKit, with task-cancellation support and double-resume protection.
+/// PhotoKit calls back on the main thread: decoding happens after the `await`, on a background thread.
 enum PhotoImageLoader {
-    /// Returns the downsampled image (longest side <= `maxSide`) and its EXIF capture date if present.
-    static func loadImageAndCaptureDate(
-        for asset: PHAsset,
-        maxSide: CGFloat,
-        timeZone: TimeZone = .current
-    ) async -> (image: UIImage, captureDate: Date?)? {
+    /// Loads a display image (longest side <= `maxSide`) sized for full-screen viewing.
+    static func image(for asset: PHAsset, maxSide: CGFloat) async -> UIImage? {
+        guard let data = await originalData(for: asset), !Task.isCancelled else { return nil }
+        return decode(data, maxSide: maxSide)
+    }
+
+    /// The current version of the photo, still compressed.
+    static func originalData(for asset: PHAsset) async -> Data? {
         let state = OSAllocatedUnfairLock(initialState: (requestID: PHInvalidImageRequestID, resumed: false))
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -28,22 +30,7 @@ enum PhotoImageLoader {
                         return true
                     }
                     guard shouldResume else { return }
-                    let result: (UIImage, Date?)? = autoreleasepool {
-                        guard let data,
-                              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-                        let thumbOptions: [CFString: Any] = [
-                            kCGImageSourceCreateThumbnailFromImageAlways: true,
-                            kCGImageSourceCreateThumbnailWithTransform: true,
-                            kCGImageSourceShouldCacheImmediately: true,
-                            kCGImageSourceThumbnailMaxPixelSize: Int(maxSide)
-                        ]
-                        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(
-                            source, 0, thumbOptions as CFDictionary
-                        ) else { return nil }
-                        let capture = ImageMetadata.captureDate(from: source, timeZone: timeZone)
-                        return (UIImage(cgImage: cgImage), capture)
-                    }
-                    continuation.resume(returning: result)
+                    continuation.resume(returning: data)
                 }
                 state.withLock { $0.requestID = reqID }
                 if Task.isCancelled {
@@ -58,8 +45,11 @@ enum PhotoImageLoader {
         }
     }
 
-    /// Loads a display image sized for full-screen viewing.
-    static func image(for asset: PHAsset, maxSide: CGFloat) async -> UIImage? {
-        await loadImageAndCaptureDate(for: asset, maxSide: maxSide)?.image
+    private static func decode(_ data: Data, maxSide: CGFloat) -> UIImage? {
+        autoreleasepool {
+            CGImageSourceCreateWithData(data as CFData, nil).flatMap {
+                ImageMetadata.decodeThumbnail(from: $0, maxPixelSize: Int(maxSide))
+            }
+        }
     }
 }

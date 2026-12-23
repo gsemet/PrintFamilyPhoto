@@ -2,10 +2,11 @@ import Foundation
 import ImageIO
 import UIKit
 
-/// Backing image storage for a `PrintPage`: either already decoded in memory or lazily decoded from disk.
+/// Backing image storage for a `PrintPage`: decoded in memory or lazily decoded from disk.
 enum PrintPageImageSource: Sendable {
     case image(UIImage)
     case file(url: URL, pixelSize: CGSize, maxPixelSize: Int)
+    case staged(StagedPhoto)
 }
 
 /// One page to print: a photo and its capture/creation date.
@@ -50,11 +51,27 @@ struct PrintPage: Identifiable, Sendable {
         self.timeZone = timeZone
     }
 
+    init(
+        id: String,
+        stagedPhoto: StagedPhoto,
+        date: Date? = nil,
+        locale: Locale = .current,
+        timeZone: TimeZone = .current
+    ) {
+        self.id = id
+        self.source = .staged(stagedPhoto)
+        self.date = date
+        self.fallbackDateText = nil
+        self.locale = locale
+        self.timeZone = timeZone
+    }
+
     /// Oriented dimensions of the photo without decoding its full pixel buffer.
     var imageSize: CGSize {
         switch source {
         case .image(let image): return image.size
         case .file(_, let pixelSize, _): return pixelSize
+        case .staged(let photo): return photo.pixelSize
         }
     }
 
@@ -66,7 +83,21 @@ struct PrintPage: Identifiable, Sendable {
         case .file(let url, _, let defaultLimit):
             let limit = maxPixelSize.map { min($0, defaultLimit) } ?? defaultLimit
             return ImageMetadata.decodeThumbnail(at: url, maxPixelSize: limit)
+        case .staged(let photo):
+            // Always at its own limit, so that a page looks the same at every render scale.
+            return photo.image()
         }
+    }
+
+    /// The decoded photo of a staged page, whose exact size is only known once decoded; `nil` for other sources.
+    func stagedImage() -> UIImage? {
+        if case .staged(let photo) = source { return photo.image() }
+        return nil
+    }
+
+    /// Decodes a staged photo ahead of its display; other sources have nothing to prepare.
+    func prepareImage() {
+        _ = stagedImage()
     }
 
     /// Decoded image convenience accessor for in-memory callers and tests.
@@ -153,17 +184,20 @@ enum ImageMetadata {
     /// Decodes an orientation-applied thumbnail from disk inside an autorelease pool.
     static func decodeThumbnail(at fileURL: URL, maxPixelSize: Int) -> UIImage? {
         autoreleasepool {
-            guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil) else { return nil }
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceShouldCacheImmediately: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
-            ]
-            guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-                return nil
+            CGImageSourceCreateWithURL(fileURL as CFURL, nil).flatMap {
+                decodeThumbnail(from: $0, maxPixelSize: maxPixelSize)
             }
-            return UIImage(cgImage: cgImage)
         }
+    }
+
+    /// Decodes an orientation-applied thumbnail of an image source.
+    static func decodeThumbnail(from source: CGImageSource, maxPixelSize: Int) -> UIImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }

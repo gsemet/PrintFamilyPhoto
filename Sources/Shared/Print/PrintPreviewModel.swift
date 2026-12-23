@@ -26,4 +26,13 @@ final class PrintPreviewModel: ObservableObject {
         pages = await loader()
         isLoading = false
     }
+
+    /// Decodes the pages next to the displayed one in the background, so that swiping shows them at once.
+    func prepareNeighbours(of index: Int) async {
+        for neighbour in [index + 1, index - 1] where pages.indices.contains(neighbour) {
+            guard !Task.isCancelled else { return }
+            let page = pages[neighbour]
+            await Task.detached(priority: .utility) { page.prepareImage() }.value
+        }
+    }
 }

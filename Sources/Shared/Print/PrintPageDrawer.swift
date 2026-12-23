@@ -23,7 +23,8 @@ enum PrintPageDrawer {
         context: CGContext,
         maxPixelSize: Int? = nil
     ) {
-        let layout = PrintLayout(pageSize: pageRect.size, photoSize: page.imageSize, settings: settings)
+        let staged = page.stagedImage()
+        let layout = PrintLayout(pageSize: pageRect.size, photoSize: staged?.size ?? page.imageSize, settings: settings)
 
         context.saveGState()
         context.translateBy(x: pageRect.minX, y: pageRect.minY)
@@ -37,7 +38,7 @@ enum PrintPageDrawer {
         context.saveGState()
         context.clip(to: layout.photoClipRect)
         autoreleasepool {
-            if let image = page.loadImage(maxPixelSize: maxPixelSize) {
+            if let image = staged ?? page.loadImage(maxPixelSize: maxPixelSize) {
                 UIGraphicsPushContext(context)
                 image.draw(in: layout.photoRect)
                 UIGraphicsPopContext()

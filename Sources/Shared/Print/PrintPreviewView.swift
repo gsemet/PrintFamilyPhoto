@@ -146,6 +146,7 @@ struct PrintPreviewView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .task(id: currentIndex) { await model.prepareNeighbours(of: currentIndex) }
         }
     }
 
