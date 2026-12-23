@@ -62,3 +62,8 @@ release-tag *args:
 # Local fallback for the CI App Store upload: sign and export a tag to build/ (add `--upload` to send it).
 release-upload-local *args:
     scripts/release-upload-local.sh {{args}}
+
+# Attach the uploaded build of X.Y.Z to its App Store version (add `--submit` to send it to App Review).
+[positional-arguments]
+app-store-submit *args:
+    uv --config-file uv.toml run --script scripts/app-store-submit.py "$@"

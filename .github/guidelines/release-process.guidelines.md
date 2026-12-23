@@ -1,6 +1,6 @@
 ---
 name: PrintFamilyPhoto Release Process Guideline
-version: 1.3
+version: 1.4
 description: Step-by-step release procedure for versioning, CI verification, tagging, and App Store Connect uploads
 metadata:
   owner: Gaetan Semet
@@ -76,7 +76,7 @@ and blocks the release until someone re-runs it.
 3. **Do not tag before `CI` on `main` is green for the merged commit** (see section 3): tagging early
    only moves the wait to the `Release` run.
 4. The build uploaded to App Store Connect appears in TestFlight after Apple has processed it
-   (a few minutes to an hour). Submitting it for App Review stays a separate, manual step.
+   (a few minutes to an hour). Submitting it for App Review is a separate step (section 8).
 
 ## 6. Activating App Store Connect uploads (one-time setup)
 
@@ -116,3 +116,21 @@ The vault is encrypted with an age key kept outside the repository (`SOPS_AGE_KE
 key up, because Apple does not let you download the `.p8` a second time. Add `.secrets/` to
 `.git/info/exclude`. Apple rejects an upload whose build number was already used, so a re-upload of
 a tag that CI already uploaded fails.
+
+## 8. Submit the version to App Review
+
+Submitting needs an explicit decision by the owner, so no tag triggers it. Once the build is
+uploaded, use the **Submit to App Review** workflow (GitHub, Actions tab) or, from a Mac:
+
+```text
+just app-store-submit X.Y.Z --wait 60                               # create or rename the version, attach the build
+just app-store-submit X.Y.Z --whats-new "Text for users" --submit   # same, then send it to App Review
+```
+
+- `--whats-new` is required for an update; the first version has no such field.
+- Credentials are read as in section 7 (the Team ID is not needed).
+- The version keeps a manual release: after approval, the owner publishes it in App Store Connect.
+- When Apple refuses the submission, the script prints each missing item (metadata, price, privacy).
+- Two items exist only on the App Store Connect website: the App Privacy answers must be
+  **published** (not only saved), and the trader status (EU Digital Services Act) must be declared
+  in Business, otherwise the app is not available in the European Union.

@@ -1,0 +1,46 @@
+name: Submit to App Review
+
+# Started by hand after a release: attaches the uploaded build to its App Store version and, when
+# `submit` is checked, sends it to App Review. Runs on Linux. See scripts/app-store-submit.py.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version (e.g. 1.0.2)"
+        required: true
+      whats_new:
+        description: "What's New text (required for an update, ignored for the first version)"
+        required: false
+      submit:
+        description: "Send to App Review (otherwise only prepare the version)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-submit
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: pipx install uv
+      - name: Prepare or submit the version
+        env:
+          ASC_API_KEY_BASE64: ${{ secrets.ASC_API_KEY_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          VERSION: ${{ inputs.version }}
+          WHATS_NEW: ${{ inputs.whats_new }}
+          SUBMIT: ${{ inputs.submit }}
+        run: |
+          args=("$VERSION" --wait 60)
+          if [ -n "$WHATS_NEW" ]; then args+=(--whats-new "$WHATS_NEW"); fi
+          if [ "$SUBMIT" = true ]; then args+=(--submit); fi
+          uv --config-file uv.toml run --script scripts/app-store-submit.py "${args[@]}"

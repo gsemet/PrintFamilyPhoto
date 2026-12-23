@@ -44,6 +44,7 @@ just longgate           # full local gate (check-assets, lint, test, build-devic
 just ci-check           # full CI gate (check-assets, lint, test-tsan, build-device)
 just version X.Y.Z      # bump MARKETING_VERSION & build number and create the release commit
 just release-tag        # verify clean main + green CI, create and push annotated tag vX.Y.Z
+just app-store-submit X.Y.Z  # attach the uploaded build to its App Store version (--submit: App Review)
 just build-pages        # build static GitHub Pages showcase & simulator report locally
 just update-guidelines  # refresh managed guidelines from guidelines.yml
 ```
