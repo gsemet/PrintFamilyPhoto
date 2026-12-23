@@ -30,6 +30,21 @@ final class PrintPageRenderer: UIPrintPageRenderer {
     }
 }
 
+/// A completion callback that can be called once and is released as soon as it is taken.
+@MainActor
+private final class PendingCompletion {
+    private var callback: (@MainActor (Bool, Error?) -> Void)?
+
+    init(_ callback: (@MainActor (Bool, Error?) -> Void)?) {
+        self.callback = callback
+    }
+
+    func take() -> (@MainActor (Bool, Error?) -> Void)? {
+        defer { callback = nil }
+        return callback
+    }
+}
+
 /// Opens the iOS print sheet (AirPrint) for the pages on the chosen paper format.
 @MainActor
 final class AirPrintPresenter: NSObject, ObservableObject, UIPrintInteractionControllerDelegate {
@@ -55,12 +70,7 @@ final class AirPrintPresenter: NSObject, ObservableObject, UIPrintInteractionCon
         controller.printPageRenderer = PrintPageRenderer(pages: pages, settings: settings)
         controller.delegate = self
 
-        let finish: UIPrintInteractionController.CompletionHandler = { printController, completed, error in
-            // Release printed page bitmaps and delegate from the shared singleton once dismissed.
-            printController.printPageRenderer = nil
-            printController.delegate = nil
-            onCompletion?(completed, error)
-        }
+        let finish = Self.completionHandler(onCompletion)
 
         if let hostView = parentViewController?.view {
             let anchor: CGRect
@@ -77,6 +87,21 @@ final class AirPrintPresenter: NSObject, ObservableObject, UIPrintInteractionCon
             controller.present(from: anchor, in: hostView, animated: true, completionHandler: finish)
         } else {
             controller.present(animated: true, completionHandler: finish)
+        }
+    }
+
+    /// The handler given to the print controller: it detaches the renderer and the delegate from the
+    /// shared controller, then calls `onCompletion` once and lets go of it. The shared controller keeps
+    /// its last handler after calling it, so a handler that kept `onCompletion` would keep the caller's
+    /// pages, and their decoded photos, in memory until the next print.
+    static func completionHandler(
+        _ onCompletion: (@MainActor (Bool, Error?) -> Void)?
+    ) -> UIPrintInteractionController.CompletionHandler {
+        let pending = PendingCompletion(onCompletion)
+        return { printController, completed, error in
+            printController.printPageRenderer = nil
+            printController.delegate = nil
+            pending.take()?(completed, error)
         }
     }
 
