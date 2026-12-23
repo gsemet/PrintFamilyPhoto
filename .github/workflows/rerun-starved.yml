@@ -1,0 +1,34 @@
+name: Rerun starved jobs
+
+# macOS runners are scarce: GitHub cancels a job that none picked up after about 15 minutes.
+# This Linux job re-runs such a run until it gets a runner. See scripts/rerun-starved.sh.
+
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run to watch and re-run while it gets no runner"
+        required: true
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: rerun-starved-${{ github.event.workflow_run.id || github.event.inputs.run_id }}
+
+jobs:
+  rerun:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Re-run while no runner picks the jobs up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || github.event.inputs.run_id }}
+        run: scripts/rerun-starved.sh "$RUN_ID"
