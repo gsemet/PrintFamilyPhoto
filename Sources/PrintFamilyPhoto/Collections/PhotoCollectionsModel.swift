@@ -1,4 +1,4 @@
-import Photos
+@preconcurrency import Photos
 
 /// Logical grouping of Photos collections shown in the Collections tab.
 enum PhotoCollectionKind: String, CaseIterable, Identifiable, Sendable {
@@ -98,7 +98,7 @@ final class PhotoCollectionsModel: NSObject, ObservableObject, PHPhotoLibraryCha
     func reload() {
         reloadTask?.cancel()
         reloadTask = Task.detached(priority: .userInitiated) { [weak self] in
-            let loaded = Self.loadSections()
+            let loaded = await Self.loadSections()
             guard !Task.isCancelled else { return }
             await MainActor.run { [weak self] in
                 self?.sections = loaded
@@ -113,9 +113,12 @@ final class PhotoCollectionsModel: NSObject, ObservableObject, PHPhotoLibraryCha
         }
     }
 
-    nonisolated private static func loadSections() -> [PhotoCollectionSection<PhotoCollectionItem>] {
-        let smart = deduplicated(smartSubtypes.flatMap { fetch(type: .smartAlbum, subtype: $0) })
-        let allAlbums = fetch(type: .album, subtype: .any)
+    nonisolated private static func loadSections() async -> [PhotoCollectionSection<PhotoCollectionItem>] {
+        let smartCollections = smartSubtypes.flatMap { collections(type: .smartAlbum, subtype: $0) }
+        let albums = collections(type: .album, subtype: .any)
+        let items = await items(for: smartCollections + albums)
+        let smart = deduplicated(items.prefix(smartCollections.count).compactMap { $0 })
+        let allAlbums = items.dropFirst(smartCollections.count).compactMap { $0 }
         let shared = deduplicated(allAlbums.filter { $0.collection.assetCollectionSubtype == .albumCloudShared })
         let user = deduplicated(allAlbums.filter { $0.collection.assetCollectionSubtype != .albumCloudShared })
         return PhotoCollectionCatalog.buildSections(smart: smart, shared: shared, user: user) { $0.count }
@@ -126,28 +129,50 @@ final class PhotoCollectionsModel: NSObject, ObservableObject, PHPhotoLibraryCha
         return items.filter { seen.insert($0.id).inserted }
     }
 
-    nonisolated private static func fetch(type: PHAssetCollectionType,
-                                          subtype: PHAssetCollectionSubtype) -> [PhotoCollectionItem] {
-        let collections = PHAssetCollection.fetchAssetCollections(with: type, subtype: subtype, options: nil)
-        let assetOptions = PHFetchOptions()
-        assetOptions.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
-        assetOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
+    nonisolated private static func collections(type: PHAssetCollectionType,
+                                                subtype: PHAssetCollectionSubtype) -> [PHAssetCollection] {
+        let result = PHAssetCollection.fetchAssetCollections(with: type, subtype: subtype, options: nil)
+        return result.objects(at: IndexSet(integersIn: 0..<result.count))
+    }
 
-        var items: [PhotoCollectionItem] = []
-        collections.enumerateObjects { collection, _, _ in
-            let assets = PHAsset.fetchAssets(in: collection, options: assetOptions)
-            guard assets.count > 0, let cover = assets.lastObject else { return }
-            let title = collection.localizedTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let fallbackTitle = NSLocalizedString("Album", comment: "")
-            let displayTitle = (title?.isEmpty == false) ? (title ?? fallbackTitle) : fallbackTitle
-            items.append(PhotoCollectionItem(
-                id: collection.localIdentifier,
-                title: displayTitle,
-                count: assets.count,
-                coverAsset: cover,
-                collection: collection
-            ))
+    /// Reads the count and cover of each collection on a few threads, in the given order (`nil` when empty).
+    /// Stops early when the task is cancelled, since each library change starts a new load.
+    nonisolated private static func items(for collections: [PHAssetCollection]) async -> [PhotoCollectionItem?] {
+        let workers = 3
+        return await withTaskGroup(of: [(Int, PhotoCollectionItem)].self) { group in
+            for worker in 0..<workers {
+                group.addTask {
+                    var found: [(Int, PhotoCollectionItem)] = []
+                    for index in stride(from: worker, to: collections.count, by: workers) {
+                        if Task.isCancelled { break }
+                        if let item = item(for: collections[index]) { found.append((index, item)) }
+                    }
+                    return found
+                }
+            }
+            var items = [PhotoCollectionItem?](repeating: nil, count: collections.count)
+            for await found in group {
+                for (index, item) in found { items[index] = item }
+            }
+            return items
         }
-        return items
+    }
+
+    nonisolated private static func item(for collection: PHAssetCollection) -> PhotoCollectionItem? {
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
+        let assets = PHAsset.fetchAssets(in: collection, options: options)
+        guard assets.count > 0, let cover = assets.lastObject else { return nil }
+        let title = collection.localizedTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallbackTitle = NSLocalizedString("Album", comment: "")
+        let displayTitle = (title?.isEmpty == false) ? (title ?? fallbackTitle) : fallbackTitle
+        return PhotoCollectionItem(
+            id: collection.localIdentifier,
+            title: displayTitle,
+            count: assets.count,
+            coverAsset: cover,
+            collection: collection
+        )
     }
 }
