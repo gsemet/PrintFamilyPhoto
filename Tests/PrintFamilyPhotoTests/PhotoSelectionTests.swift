@@ -32,4 +32,40 @@ final class PhotoSelectionTests: XCTestCase {
         XCTAssertEqual(selection.count, 0)
         XCTAssertFalse(selection.canPrint)
     }
+
+    func testReselectingMovesThePhotoToTheEndOfThePickOrder() {
+        var selection = PhotoSelection()
+        selection.beginSelecting()
+        for id in ["a", "b", "c"] { selection.toggle(id) }
+        selection.toggle("a")
+        selection.toggle("a")
+        XCTAssertEqual(selection.ids, ["b", "c", "a"])
+        XCTAssertTrue(selection.isSelected("a"))
+        XCTAssertEqual(selection.count, 3)
+    }
+
+    func testCancelForgetsWhatWasSelected() {
+        var selection = PhotoSelection()
+        selection.beginSelecting()
+        selection.toggle("a")
+        selection.cancel()
+        XCTAssertFalse(selection.isSelected("a"))
+        selection.beginSelecting()
+        selection.toggle("a")
+        XCTAssertEqual(selection.ids, ["a"])
+    }
+
+    func testEqualityFollowsModeAndPickOrder() {
+        var first = PhotoSelection()
+        var second = PhotoSelection()
+        XCTAssertEqual(first, second)
+        first.beginSelecting()
+        XCTAssertNotEqual(first, second)
+        second.beginSelecting()
+        first.toggle("a")
+        first.toggle("b")
+        second.toggle("b")
+        second.toggle("a")
+        XCTAssertNotEqual(first, second)
+    }
 }
