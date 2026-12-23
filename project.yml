@@ -107,6 +107,17 @@ targets:
       - Tests/PrintFamilyPhotoUITests
     dependencies:
       - target: PrintFamilyPhoto
+  PrintFamilyPhotoBenchmarks:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/PrintFamilyPhotoBenchmarks
+    dependencies:
+      - target: PrintFamilyPhoto
+    settings:
+      base:
+        # Optimised code, still testable: Debug figures would mostly measure the missing optimiser.
+        ENABLE_TESTABILITY: YES
 schemes:
   PrintFamilyPhoto:
     build:
@@ -122,3 +133,12 @@ schemes:
     test:
       targets:
         - PrintFamilyPhotoUITests
+  PrintFamilyPhotoBenchmarks:
+    build:
+      targets:
+        PrintFamilyPhoto: all
+    test:
+      config: Release
+      gatherCoverageData: false
+      targets:
+        - PrintFamilyPhotoBenchmarks
