@@ -66,8 +66,9 @@ and blocks the release until someone re-runs it.
    agent) must watch it until the end and never assume a queued job will start by itself:
    - check the `build-test` check on the release PR, then the `CI` run on `main`, then the
      `Release` run of the tag, about every 10 minutes;
-   - when a job shows `cancelled` with no step run (no runner), re-run it right away
-     (`gh run rerun <run-id> --failed`), so that the run is never left without a queued job;
+   - a `CI` or `Release` job cancelled with no step run (no runner) is re-run automatically by
+     the `Rerun starved jobs` workflow (up to 16 attempts); if that workflow fails or is not
+     running, re-run it by hand (`gh run rerun <run-id> --failed`);
    - when a job fails on a step, read the log (`gh run view <run-id> --log-failed`), find the
      cause and do not re-run blindly; the usual cause of an upload failure is a missing App Store
      Connect record for the bundle id;
