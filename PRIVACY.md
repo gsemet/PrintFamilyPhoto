@@ -18,7 +18,7 @@ When you grant access to your Photo Library (full or limited access) or select p
 
 - Photos and their EXIF capture date (`DateTimeOriginal`) are read **solely on your device** to render the dated print preview and send the rendered pages to the AirPrint printer you choose.
 - Your original photos and Photo Library are **never modified**, and no stamped copies are saved back to your library.
-- While the app shows a print preview, it keeps the chosen photos in temporary files on your device and deletes them when the preview closes.
+- While the app shows a print preview, it keeps the chosen photos in temporary files on your device and deletes them when the preview closes, or the next time it starts if it was interrupted.
 - When you share photos through the Share Extension, temporary files used for rendering are deleted as soon as the extension closes.
 
 ## Local Preferences

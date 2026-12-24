@@ -89,6 +89,23 @@ final class StagedPhotoTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, during - 1)
     }
 
+    func testLeftoversAreDeleted() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for _ in 0..<2 {
+            XCTAssertEqual(StagedPhoto.emptiedDirectory(at: folder), folder)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+            try Data([1]).write(to: folder.appendingPathComponent("left"))
+        }
+    }
+
+    func testRemovingLeftoversSparesAnOpenPreview() throws {
+        let page = try XCTUnwrap(PrintPage.make(id: "a", original: try jpeg(CGSize(width: 40, height: 30)),
+                                                creation: nil))
+        StagedPhoto.removeLeftovers()
+        XCTAssertNotNil(page.loadImage())
+    }
+
     func testUnreadableDataGivesNoPage() {
         XCTAssertNil(PrintPage.make(id: "x", original: Data("not an image".utf8), creation: nil))
     }
