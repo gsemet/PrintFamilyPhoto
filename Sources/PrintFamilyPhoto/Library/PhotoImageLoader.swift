@@ -9,7 +9,9 @@ enum PhotoImageLoader {
     /// Loads a display image (longest side <= `maxSide`) sized for full-screen viewing.
     static func image(for asset: PHAsset, maxSide: CGFloat) async -> UIImage? {
         guard let data = await originalData(for: asset), !Task.isCancelled else { return nil }
-        return decode(data, maxSide: maxSide)
+        guard let image = decode(data, maxSide: maxSide), !Task.isCancelled else { return nil }
+        // ImageIO leaves the pixels of a HEIC to be decoded when they are first shown, on the main thread.
+        return await image.byPreparingForDisplay() ?? image
     }
 
     /// The current version of the photo, still compressed.

@@ -25,7 +25,9 @@ struct PhotoGridView: View {
 /// Reusable 3-column photo grid for either the whole library or a single Photos collection.
 struct PhotoGridContentView: View {
     @StateObject private var model: PhotoGridModel
-    @State private var openedItem: PhotoItem?
+    @State private var opened: PhotoInGrid?
+    /// The photo the user last swiped to in full screen: the grid scrolls to it.
+    @State private var revealed: PhotoInGrid?
     @State private var printBatch: PrintBatch?
     @State private var showingAbout = false
     @State private var visibleDateLabel: String?
@@ -52,7 +54,11 @@ struct PhotoGridContentView: View {
                 PhotoCollectionGridView(
                     fetchResult: model.fetchResult,
                     selection: model.selection,
-                    onOpen: { openedItem = $0 },
+                    revealed: revealed,
+                    onOpen: {
+                        revealed = nil
+                        opened = $0
+                    },
                     onToggle: { model.selection.toggle($0) },
                     onVisibleDateChange: { visibleDateLabel = $0 }
                 )
@@ -73,8 +79,12 @@ struct PhotoGridContentView: View {
         }
         .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $openedItem) { item in
-            FullScreenPhotoView(item: item) { printBatch = PrintBatch(items: [item]) }
+        .navigationDestination(item: $opened) { photo in
+            FullScreenPhotoView(
+                opened: photo,
+                onShow: { revealed = $0 },
+                onPrint: { printBatch = PrintBatch(items: [$0]) }
+            )
         }
         .toolbar { toolbarContent }
         .toolbar(model.selection.isSelecting ? .hidden : .visible, for: .tabBar)

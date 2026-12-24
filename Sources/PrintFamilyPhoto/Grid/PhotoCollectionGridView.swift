@@ -7,7 +7,9 @@ import UIKit
 struct PhotoCollectionGridView: UIViewRepresentable {
     let fetchResult: PHFetchResult<PHAsset>?
     let selection: PhotoSelection
-    let onOpen: (PhotoItem) -> Void
+    /// The photo to bring into view, when it is not already.
+    var revealed: PhotoInGrid?
+    let onOpen: (PhotoInGrid) -> Void
     let onToggle: (String) -> Void
     let onVisibleDateChange: (String?) -> Void
 
@@ -52,6 +54,10 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         } else if selectionChanged {
             coordinator.updateVisibleSelection(in: collectionView)
         }
+        if coordinator.revealed != revealed {
+            coordinator.revealed = revealed
+            coordinator.scrollToRevealed(in: collectionView)
+        }
     }
 
     /// Adaptive square grid column count matching stock Photos across iPhone, iPhone Duo, and iPad.
@@ -93,7 +99,8 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         let loader = ThumbnailLoader()
         var fetchResult: PHFetchResult<PHAsset>?
         var selection = PhotoSelection()
-        var onOpen: (PhotoItem) -> Void
+        var revealed: PhotoInGrid?
+        var onOpen: (PhotoInGrid) -> Void
         var onToggle: (String) -> Void
         var onVisibleDateChange: (String?) -> Void
         var hasScrolledToBottom = false
@@ -106,7 +113,7 @@ struct PhotoCollectionGridView: UIViewRepresentable {
         private var isPositioning = false
 
         init(
-            onOpen: @escaping (PhotoItem) -> Void,
+            onOpen: @escaping (PhotoInGrid) -> Void,
             onToggle: @escaping (String) -> Void,
             onVisibleDateChange: @escaping (String?) -> Void
         ) {
@@ -167,6 +174,22 @@ struct PhotoCollectionGridView: UIViewRepresentable {
             }
         }
 
+        /// Centres the photo last seen in full screen, so that going back shows it. The grid stays where it is
+        /// when that photo is already entirely visible.
+        func scrollToRevealed(in collectionView: UICollectionView) {
+            guard revealed != nil else { return }
+            // SwiftUI is updating: scrolling publishes the date label, so it waits for the next turn.
+            DispatchQueue.main.async { [weak self, weak collectionView] in
+                guard let self, let collectionView, let fetchResult, let index = revealed?.index(in: fetchResult),
+                      index < collectionView.numberOfItems(inSection: 0) else { return }
+                let indexPath = IndexPath(item: index, section: 0)
+                let visible = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
+                let cell = collectionView.layoutAttributesForItem(at: indexPath)
+                if let cell, visible.contains(cell.frame) { return }
+                collectionView.scrollToItem(at: indexPath, at: .centeredVertically, animated: false)
+            }
+        }
+
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
             guard !isPositioning, let collectionView = scrollView as? UICollectionView else { return }
             updateVisibleDate(in: collectionView)
@@ -222,11 +245,10 @@ struct PhotoCollectionGridView: UIViewRepresentable {
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
             guard let fetchResult, indexPath.item < fetchResult.count else { return }
-            let asset = fetchResult.object(at: indexPath.item)
             if selection.isSelecting {
-                onToggle(asset.localIdentifier)
+                onToggle(fetchResult.object(at: indexPath.item).localIdentifier)
             } else {
-                onOpen(PhotoItem(asset: asset))
+                onOpen(PhotoInGrid(photos: fetchResult, index: indexPath.item))
             }
         }
 

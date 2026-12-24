@@ -109,3 +109,40 @@ final class GridBenchmarks: XCTestCase {
         BenchmarkReport.record("unrelated-change", "grid_refreshes_for_5_changes", Double(refreshes))
     }
 }
+
+/// Going from photo to photo in full screen, with the page controller's own animation.
+@MainActor
+final class FullScreenSwipeBenchmarks: XCTestCase {
+    private func pageController(in parent: UIViewController) -> UIPageViewController? {
+        parent as? UIPageViewController ?? parent.children.lazy.compactMap { self.pageController(in: $0) }.first
+    }
+
+    func testSwipeInFullScreen() async throws {
+        let photos = libraryPhotos(width: 4032)
+        let before = footprintMB()
+        let peak = PeakFootprint()
+        let view = FullScreenPhotoView(opened: PhotoInGrid(photos: photos, index: 0), onShow: { _ in },
+                                       onPrint: { _ in })
+        let root = UIHostingController(rootView: NavigationStack { view })
+        let window = try makeWindow(root)
+        try await waitUntil { self.pageController(in: root) != nil }
+        let pages = try XCTUnwrap(pageController(in: root))
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        for _ in 1..<30 {
+            let monitor = MainThreadMonitor()
+            monitor.start()
+            let current = try XCTUnwrap(pages.viewControllers?.first)
+            let next = try XCTUnwrap(pages.dataSource?.pageViewController(pages, viewControllerAfter: current))
+            await withCheckedContinuation { continuation in
+                pages.setViewControllers([next], direction: .forward, animated: true) { _ in continuation.resume() }
+            }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            monitor.stop()
+            BenchmarkReport.record("full-screen-swipe", "longest_main_block_ms", monitor.longestMS)
+        }
+        BenchmarkReport.record("full-screen-swipe", "after_30_photos_mb", footprintMB() - before)
+        BenchmarkReport.record("full-screen-swipe", "peak_mb", peak.stop() - before)
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+}
