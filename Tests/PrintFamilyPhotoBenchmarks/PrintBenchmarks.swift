@@ -107,6 +107,25 @@ final class PrintBenchmarks: XCTestCase {
         window.rootViewController = nil
     }
 
+    /// Looks for damaged photos in a batch: the longest that an immediate tap on Print waits.
+    func testCheckBatch() async throws {
+        for count in [4, 20, 40] {
+            for _ in 0..<3 {
+                let model = PrintPreviewModel(assets: largePhotos(count))
+                await model.load()
+                try await settle()
+                let monitor = MainThreadMonitor()
+                monitor.start()
+                let start = CACurrentMediaTime()
+                await model.removeUnreadablePages()
+                BenchmarkReport.record("check-\(count)", "ms", (CACurrentMediaTime() - start) * 1000)
+                monitor.stop()
+                BenchmarkReport.record("check-\(count)", "longest_main_block_ms", monitor.longestMS)
+                XCTAssertEqual(model.pages.count, count)
+            }
+        }
+    }
+
     /// From tapping Print to the first page being drawn for the screen, at the batch sizes people use.
     func testFirstPreviewPage() async throws {
         for count in [1, 4, 20] {
