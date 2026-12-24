@@ -79,7 +79,7 @@ enum DateRenderStyle: String, CaseIterable, Identifiable {
     }
 }
 
-/// User-configurable date stamp preferences, persisted in `UserDefaults`.
+/// User-configurable date stamp preferences, persisted in `SharedSettings.store`.
 struct DateStampSettings: Equatable, Sendable {
     var verticalPosition: DateVerticalPosition
     var horizontalAlignment: DateHorizontalAlignment
@@ -101,15 +101,16 @@ struct DateStampSettings: Equatable, Sendable {
         self.style = style
     }
 
-    private enum Keys {
+    enum Keys {
         static let verticalPosition = "pfp.date.verticalPosition"
         static let horizontalAlignment = "pfp.date.horizontalAlignment"
         static let dateFormat = "pfp.date.format"
         static let includeTime = "pfp.date.includeTime"
         static let style = "pfp.date.style"
+        static let all = [verticalPosition, horizontalAlignment, dateFormat, includeTime, style]
     }
 
-    static func load(from defaults: UserDefaults = .standard) -> DateStampSettings {
+    static func load(from defaults: UserDefaults = SharedSettings.store) -> DateStampSettings {
         let vertical = defaults.string(forKey: Keys.verticalPosition)
             .flatMap(DateVerticalPosition.init(rawValue:)) ?? .bottom
         let horizontal = defaults.string(forKey: Keys.horizontalAlignment)
@@ -128,11 +129,17 @@ struct DateStampSettings: Equatable, Sendable {
         )
     }
 
-    func save(to defaults: UserDefaults = .standard) {
-        defaults.set(verticalPosition.rawValue, forKey: Keys.verticalPosition)
-        defaults.set(horizontalAlignment.rawValue, forKey: Keys.horizontalAlignment)
-        defaults.set(dateFormat.rawValue, forKey: Keys.dateFormat)
-        defaults.set(includeTime, forKey: Keys.includeTime)
-        defaults.set(style.rawValue, forKey: Keys.style)
+    /// Writes only what differs from `previous`: a default value that the user did not choose must neither hide
+    /// a setting not yet moved from an earlier version, nor undo a change made by the other process.
+    func save(to defaults: UserDefaults = SharedSettings.store, changedFrom previous: DateStampSettings? = nil) {
+        func write<Value: Equatable>(_ path: KeyPath<Self, Value>, _ key: String, _ stored: (Value) -> Any) {
+            let value = self[keyPath: path]
+            if previous?[keyPath: path] != value { defaults.set(stored(value), forKey: key) }
+        }
+        write(\.verticalPosition, Keys.verticalPosition) { $0.rawValue }
+        write(\.horizontalAlignment, Keys.horizontalAlignment) { $0.rawValue }
+        write(\.dateFormat, Keys.dateFormat) { $0.rawValue }
+        write(\.includeTime, Keys.includeTime) { $0 }
+        write(\.style, Keys.style) { $0.rawValue }
     }
 }

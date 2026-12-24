@@ -23,7 +23,7 @@ When you grant access to your Photo Library (full or limited access) or select p
 
 ## Local Preferences
 
-Your printing preferences (paper size, date position, alignment, visual style, date format, and time toggle) are stored locally on your device in `UserDefaults` and never leave your device.
+Your printing preferences (paper size, date position, alignment, visual style, date format, and time toggle) are stored locally on your device in `UserDefaults` and never leave your device. The app and its Share Extension use the same preferences, through a storage area that only the two of them can access (an App Group).
 
 ## Support & Contact
 

@@ -10,6 +10,7 @@ struct PrintPreviewView: View {
     @State private var bannerTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     private let onDone: (() -> Void)?
     private weak var hostController: UIViewController?
     private let hostControllerProvider: (@MainActor () -> UIViewController?)?
@@ -60,6 +61,9 @@ struct PrintPreviewView: View {
             .task {
                 await model.load()
                 await model.removeUnreadablePages()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { model.reloadSettings() }
             }
             .onChange(of: model.isReadyToPrint) { _, isReady in
                 guard isReady else { return }
