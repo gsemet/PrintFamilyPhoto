@@ -19,13 +19,22 @@ final class StagedPhoto: @unchecked Sendable {
         return cache
     }()
 
-    /// Emptied on first use: a process that was killed during a preview leaves its files behind.
-    private static let directory: URL = {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pfp-print", isDirectory: true)
+    /// Emptied on first use in each process, before any photo is written to it.
+    private static let directory = emptiedDirectory(
+        at: FileManager.default.temporaryDirectory.appendingPathComponent("pfp-print", isDirectory: true)
+    )
+
+    /// Deletes the files left behind by a process that was killed during a preview. Safe at any time: the
+    /// folder is emptied once per process, so the photos of an open preview are never touched.
+    static func removeLeftovers() {
+        _ = directory
+    }
+
+    static func emptiedDirectory(at folder: URL) -> URL {
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
-    }()
+    }
 
     /// Formats that ImageIO always decodes once it has read their header. Others (such as the RAW files of
     /// an unsupported camera) are decoded at once, so that an unreadable photo is still left out of the batch.
