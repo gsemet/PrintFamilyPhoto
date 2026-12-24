@@ -100,6 +100,12 @@ struct PrintPage: Identifiable, Sendable {
         _ = stagedImage()
     }
 
+    /// Whether a staged page has a photo to print (slow). Other sources are checked when their page is made.
+    func isReadable() -> Bool {
+        if case .staged(let photo) = source { return photo.isReadable() }
+        return true
+    }
+
     /// Decoded image convenience accessor for in-memory callers and tests.
     var image: UIImage {
         loadImage() ?? UIImage()
@@ -199,5 +205,27 @@ enum ImageMetadata {
             kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
+    }
+
+    /// Whether a decoded photo shows anything. ImageIO decodes a damaged file to no pixels at all (HEIC), to
+    /// zeros (PNG) or, when the file is cut short, to an even middle grey (JPEG).
+    static func hasContent(_ image: CGImage) -> Bool {
+        guard let data = image.dataProvider?.data as Data? else { return false }
+        let pixelBytes = image.bitsPerPixel / 8
+        let rowBytes = image.width * pixelBytes
+        guard pixelBytes > 0, data.count >= (image.height - 1) * image.bytesPerRow + rowBytes else { return false }
+        return data.withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return false }
+            let first = bytes[0..<pixelBytes]
+            // The alpha or unused byte is 255 in a decoded pixel, even a black one, and 0 where nothing was decoded.
+            let isEmpty = image.bitsPerPixel >= 4 * image.bitsPerComponent && first.allSatisfy { $0 == 0 }
+            let isGrey = first.contains(128) && first.allSatisfy { $0 == 128 || $0 == 255 }
+            guard isEmpty || (isGrey && image.bitsPerComponent == 8) else { return true }
+            return (0..<image.height).contains { row in
+                let start = base + row * image.bytesPerRow
+                return memcmp(start, base, pixelBytes) != 0
+                    || memcmp(start, start + pixelBytes, rowBytes - pixelBytes) != 0
+            }
+        }
     }
 }

@@ -5,7 +5,6 @@ import UIKit
 struct PrintPreviewView: View {
     @StateObject private var model: PrintPreviewModel
     @StateObject private var printer = AirPrintPresenter()
-    @State private var currentIndex = 0
     @State private var printBanner: String?
     @State private var printErrorMessage: String?
     @State private var bannerTask: Task<Void, Never>?
@@ -41,7 +40,10 @@ struct PrintPreviewView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { if let onDone { onDone() } else { dismiss() } }
+                    Button("Done") {
+                        model.endPrintRequest()
+                        if let onDone { onDone() } else { dismiss() }
+                    }
                 }
             }
             .alert(
@@ -55,7 +57,15 @@ struct PrintPreviewView: View {
             } message: {
                 Text(printErrorMessage ?? "")
             }
-            .task { await model.load() }
+            .task {
+                await model.load()
+                await model.removeUnreadablePages()
+            }
+            .onChange(of: model.isReadyToPrint) { _, isReady in
+                guard isReady else { return }
+                model.endPrintRequest()
+                presentPrintSheet()
+            }
             .onDisappear { bannerTask?.cancel() }
         }
     }
@@ -113,7 +123,7 @@ struct PrintPreviewView: View {
         }
 
         if model.pages.count > 1 {
-            Text("\(min(currentIndex + 1, model.pages.count)) / \(model.pages.count)")
+            Text("\(model.currentIndex + 1) / \(model.pages.count)")
                 .font(.subheadline.weight(.medium).monospacedDigit())
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("page-counter")
@@ -122,12 +132,17 @@ struct PrintPreviewView: View {
 
     private var printButton: some View {
         Button {
-            presentPrintSheet()
+            model.requestPrint()
         } label: {
-            Label("Print", systemImage: "printer").frame(maxWidth: .infinity)
+            Label {
+                Text("Print")
+            } icon: {
+                if model.isPrintPending { ProgressView() } else { Image(systemName: "printer") }
+            }
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
-        .disabled(model.pages.isEmpty)
+        .disabled(model.pages.isEmpty || model.isPrintPending)
     }
 
     @ViewBuilder
@@ -138,15 +153,15 @@ struct PrintPreviewView: View {
             ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle.angled")
                 .frame(maxHeight: .infinity)
         } else {
-            TabView(selection: $currentIndex) {
-                ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
+            TabView(selection: $model.currentPageID) {
+                ForEach(model.pages) { page in
                     PagePreview(page: page, format: model.format, settings: model.dateSettings)
                         .padding()
-                        .tag(index)
+                        .tag(Optional(page.id))
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .task(id: currentIndex) { await model.prepareNeighbours(of: currentIndex) }
+            .task(id: model.currentPageID) { await model.prepareNeighbours(of: model.currentIndex) }
         }
     }
 
