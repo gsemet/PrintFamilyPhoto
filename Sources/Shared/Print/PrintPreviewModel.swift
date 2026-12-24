@@ -11,10 +11,10 @@ final class PrintPreviewModel: ObservableObject {
     /// True from the tap on Print until the print sheet opens.
     @Published private(set) var isPrintPending = false
     @Published var format: PaperFormat {
-        didSet { format.saveAsDefault(to: defaults) }
+        didSet { if format != oldValue { format.saveAsDefault(to: defaults) } }
     }
     @Published var dateSettings: DateStampSettings {
-        didSet { dateSettings.save(to: defaults) }
+        didSet { dateSettings.save(to: defaults, changedFrom: oldValue) }
     }
 
     private let loader: @MainActor () async -> [PrintPage]
@@ -23,7 +23,7 @@ final class PrintPreviewModel: ObservableObject {
 
     /// `loader` produces the pages (from the photo library in the app, from shared files in the extension).
     init(
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults = SharedSettings.store,
         isReadable: @escaping @Sendable (PrintPage) -> Bool = { $0.isReadable() },
         loader: @escaping @MainActor () async -> [PrintPage]
     ) {
@@ -32,6 +32,14 @@ final class PrintPreviewModel: ObservableObject {
         self.format = PaperFormat.loadDefault(from: defaults)
         self.dateSettings = DateStampSettings.load(from: defaults)
         self.loader = loader
+    }
+
+    /// Takes up the settings changed meanwhile by the other process (the app or the share extension).
+    func reloadSettings() {
+        let storedFormat = PaperFormat.loadDefault(from: defaults)
+        if format != storedFormat { format = storedFormat }
+        let storedSettings = DateStampSettings.load(from: defaults)
+        if dateSettings != storedSettings { dateSettings = storedSettings }
     }
 
     func load() async {

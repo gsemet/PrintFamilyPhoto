@@ -31,7 +31,7 @@ just longgate   # lint, then build and unit tests on the iOS Simulator
 
 - Never edit or commit `*.xcodeproj`: change `project.yml`, then run `just generate`.
 - A new file under `Sources/` or `Tests/` needs `just generate`.
-- `Info.plist` is generated from `project.yml`; do not edit it.
+- `Info.plist` and the `.entitlements` files are generated from `project.yml`; do not edit them.
 - The simulator named in the `justfile` must exist in the installed Xcode.
 - Photo access has three outcomes (full, limited, denied): handle each one.
 - `swiftlint --strict` runs in CI: warnings fail the build.

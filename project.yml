@@ -52,6 +52,11 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSPhotoLibraryUsageDescription: Print Family Photo reads your selected photos and their capture date so you can preview and print dated family photos via AirPrint. Your library is never modified.
+    entitlements:
+      path: Sources/PrintFamilyPhoto/PrintFamilyPhoto.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.net.xeberon.PrintFamilyPhoto
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.xeberon.PrintFamilyPhoto
@@ -87,6 +92,11 @@ targets:
           NSExtensionAttributes:
             NSExtensionActivationRule:
               NSExtensionActivationSupportsImageWithMaxCount: 20
+    entitlements:
+      path: Sources/PrintFamilyPhotoShare/PrintFamilyPhotoShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.net.xeberon.PrintFamilyPhoto
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.xeberon.PrintFamilyPhoto.Share

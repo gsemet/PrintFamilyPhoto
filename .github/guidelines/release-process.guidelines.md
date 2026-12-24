@@ -1,6 +1,6 @@
 ---
 name: PrintFamilyPhoto Release Process Guideline
-version: 1.4
+version: 1.5
 description: Step-by-step release procedure for versioning, CI verification, tagging, and App Store Connect uploads
 metadata:
   owner: Gaetan Semet
@@ -89,13 +89,19 @@ profile is stored in GitHub.
    distribution signing) and the App Store Connect record for `<bundle-id>` and
    `<bundle-id>.Share`. The explicit App IDs are created on the first upload, or on
    `developer.apple.com` beforehand.
-2. Add these **GitHub Repository Secrets** (never commit any of them):
+2. Register the **App Group** `group.<bundle-id>` on `developer.apple.com` (Certificates, Identifiers &
+   Profiles, Identifiers, App Groups; role Account Holder or Admin), then enable the App Groups capability
+   on **both** App IDs, `<bundle-id>` and `<bundle-id>.Share`, and assign that group to each. The app and the
+   share extension keep their common print settings in it. Do this **before** the first signed build that
+   has the entitlement: Apple documents that `-allowProvisioningUpdates` creates App IDs, certificates and
+   profiles, not App Groups, so do not count on CI or `just release-upload-local` to do it.
+3. Add these **GitHub Repository Secrets** (never commit any of them):
    - `APPLE_TEAM_ID` — 10-character Apple Developer Team ID
    - `ASC_API_KEY_BASE64` — base64-encoded `.p8` App Store Connect API key (no line breaks)
    - `ASC_API_KEY_ID` — Key ID of the `.p8` key
    - `ASC_API_ISSUER_ID` — Issuer ID from App Store Connect
-3. Set the **GitHub Repository Variable** `APP_STORE_UPLOAD_ENABLED` = `true`.
-4. For local Xcode archives, copy `LocalSigning.xcconfig.example` to `LocalSigning.xcconfig`
+4. Set the **GitHub Repository Variable** `APP_STORE_UPLOAD_ENABLED` = `true`.
+5. For local Xcode archives, copy `LocalSigning.xcconfig.example` to `LocalSigning.xcconfig`
    (git-ignored) and fill in your Team ID locally.
 
 ## 7. Fallback: publish from a Mac when CI cannot

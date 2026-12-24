@@ -43,13 +43,13 @@ enum PaperFormat: String, CaseIterable, Identifiable {
 
     static func pt(_ centimeters: CGFloat) -> CGFloat { centimeters * 72 / 2.54 }
 
-    private static let defaultsKey = "pfp.paper.format"
+    static let defaultsKey = "pfp.paper.format"
 
-    static func loadDefault(from defaults: UserDefaults = .standard) -> PaperFormat {
+    static func loadDefault(from defaults: UserDefaults = SharedSettings.store) -> PaperFormat {
         defaults.string(forKey: defaultsKey).flatMap(PaperFormat.init(rawValue:)) ?? .tenByFifteen
     }
 
-    func saveAsDefault(to defaults: UserDefaults = .standard) {
+    func saveAsDefault(to defaults: UserDefaults = SharedSettings.store) {
         defaults.set(rawValue, forKey: Self.defaultsKey)
     }
 }
