@@ -72,7 +72,7 @@ struct PhotoCollectionGridView: UIViewRepresentable {
     }
 
     /// Adaptive compositional square grid that reflows seamlessly on rotation, Duo fold/unfold, and iPad Split View.
-    private static func makeLayout() -> UICollectionViewCompositionalLayout {
+    static func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { _, environment in
             let columns = columnCount(for: environment.container.effectiveContentSize.width)
             let fraction = 1.0 / CGFloat(columns)
@@ -91,6 +91,16 @@ struct PhotoCollectionGridView: UIViewRepresentable {
             section.interGroupSpacing = 1
             return section
         }
+    }
+
+    /// The first photo on screen. `indexPathsForVisibleItems` is not used: from a jump until the next layout,
+    /// it can still list every photo between the old and the new position.
+    static func topVisibleItem(in collectionView: UICollectionView) -> Int? {
+        let visible = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
+        return collectionView.collectionViewLayout.layoutAttributesForElements(in: visible)?
+            .filter { $0.frame.intersects(visible) }
+            .map(\.indexPath.item)
+            .min()
     }
 
     @MainActor
@@ -200,13 +210,7 @@ struct PhotoCollectionGridView: UIViewRepresentable {
                 publishDateLabel(nil)
                 return
             }
-            let visible = collectionView.indexPathsForVisibleItems
-            let anchorIndex: Int
-            if let top = visible.min() {
-                anchorIndex = top.item
-            } else {
-                anchorIndex = fetchResult.count - 1
-            }
+            let anchorIndex = PhotoCollectionGridView.topVisibleItem(in: collectionView) ?? fetchResult.count - 1
             guard anchorIndex < fetchResult.count,
                   let date = fetchResult.object(at: anchorIndex).creationDate else { return }
             publishDateLabel(PrintDate.monthYear(for: date))
