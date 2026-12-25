@@ -12,6 +12,10 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // The system shows the extension in a small form sheet by default, and limits this to the screen.
+            preferredContentSize = CGSize(width: 2000, height: 2000)
+        }
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
         let staging = stagingDirectory
         let root = PrintPreviewView(

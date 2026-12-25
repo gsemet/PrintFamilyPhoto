@@ -82,7 +82,7 @@ struct AccessExplanationView: View {
             printBatch = PickedPrintBatch(items: items)
             pickedItems = []
         }
-        .sheet(item: $printBatch) { batch in
+        .printPreview(item: $printBatch) { batch in
             PrintPreviewView(
                 model: PrintPreviewModel { await Self.loadPages(from: batch.items) },
                 hostControllerProvider: ActiveWindowPresenter.topViewController
