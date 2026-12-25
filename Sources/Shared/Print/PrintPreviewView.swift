@@ -143,7 +143,11 @@ struct PrintPreviewView: View {
             } icon: {
                 if model.isPrintPending { ProgressView() } else { Image(systemName: "printer") }
             }
-            .frame(maxWidth: .infinity)
+            .font(.title3.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            // The style adds 7 points above and below: 54 points in all, more with a larger text size.
+            .frame(maxWidth: .infinity, minHeight: 40)
         }
         .buttonStyle(.borderedProminent)
         .disabled(model.pages.isEmpty || model.isPrintPending)
