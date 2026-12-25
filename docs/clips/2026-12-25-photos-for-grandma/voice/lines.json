@@ -1,0 +1,45 @@
+[
+  {
+    "id": "v01",
+    "voice": "am_michael",
+    "speed": 0.92,
+    "text": "Every year, I print family photos for my grandmother."
+  },
+  {
+    "id": "v02",
+    "voice": "am_michael",
+    "speed": 0.92,
+    "text": "And I write the date on the back of each one, by hand."
+  },
+  {
+    "id": "v03",
+    "voice": "am_michael",
+    "speed": 0.9,
+    "text": "So I built Print Family Photo.",
+    "asr": "So I built PrintFamily Photo."
+  },
+  {
+    "id": "v04",
+    "voice": "am_michael",
+    "speed": 0.92,
+    "text": "Pick your photos. The dates are already there. Print."
+  },
+  {
+    "id": "v05",
+    "voice": "am_michael",
+    "speed": 0.92,
+    "text": "Each print comes out with its date."
+  },
+  {
+    "id": "v06",
+    "voice": "am_michael",
+    "speed": 0.9,
+    "text": "I give it to my grandmother,"
+  },
+  {
+    "id": "v07",
+    "voice": "am_michael",
+    "speed": 0.9,
+    "text": "and she adds it to her album, where every photo has its date."
+  }
+]

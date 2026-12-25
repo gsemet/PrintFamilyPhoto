@@ -1,0 +1,99 @@
+# Credits
+
+Film: Photos for Grandma, for the app Print Family Photo
+
+## Fonts
+- Jost, Indestructible Type, SIL Open Font License 1.1 (fonts/OFL-jost.txt)
+- Caveat (handwritten dates), Impallari Type, SIL Open Font License 1.1 (fonts/OFL-caveat.txt)
+
+## Voice
+- Synthetic voice made with Kokoro-82M (kokoro-onnx, voice `am_michael`), hexgrad, Apache 2.0 (https://github.com/hexgrad/kokoro)
+
+## Instrument samples (CC0 1.0)
+- Versilian Studios VSCO 2 CE (https://github.com/sgossner/VSCO-2-CE): contrabass and cello pizzicato, cellos, violins
+- Versilian Community Sample Library (https://github.com/sgossner/VCSL): marimba, glockenspiel, harp, vibraphone
+
+## App
+- `assets/app-recording.mp4`: the real app, recorded on an iPhone simulator. The screens are not redrawn or retouched.
+- The prints in `assets/prints/` are drawn by the print code of the app, with its white strip style.
+  The dates were chosen for the film; they are not the dates of the original photos.
+
+## Photos (Wikimedia Commons), cropped and resized
+
+### Prints and album
+- `assets/prints/cat.jpg`: "Cat in green grass (Unsplash).jpg", Raphael Schaller raphaelphotoch, CC0: https://commons.wikimedia.org/wiki/File:Cat_in_green_grass_(Unsplash).jpg
+- `assets/prints/dog.jpg`: "Farm Dog in the Rain (Unsplash).jpg", Overture Creations overture_creations, CC0: https://commons.wikimedia.org/wiki/File:Farm_Dog_in_the_Rain_(Unsplash).jpg
+- `assets/prints/sunflower.jpg`: "Mark Götz 2016 (Unsplash).jpg", Mark Götz deprofeet, CC0: https://commons.wikimedia.org/wiki/File:Mark_G%C3%B6tz_2016_(Unsplash).jpg
+- `assets/prints/rabbit.jpg`: "Noah Silliman 2016-11-02 (Unsplash).jpg", Noah Silliman noahsilliman, CC0: https://commons.wikimedia.org/wiki/File:Noah_Silliman_2016-11-02_(Unsplash).jpg
+- `assets/prints/cake.jpg`: "3rd birthday cake (Unsplash 10b8Lvvc-4g).jpg", Annie Spratt anniespratt, CC0: https://commons.wikimedia.org/wiki/File:3rd_birthday_cake_(Unsplash_10b8Lvvc-4g).jpg
+- `assets/prints/melon.jpg`: "Beach Picnic (Unsplash).jpg", Scott Webb scottwebb, CC0: https://commons.wikimedia.org/wiki/File:Beach_Picnic_(Unsplash).jpg
+- `assets/prints/sailing.jpg`: "Alin Meceanu 2014 (Unsplash).jpg", Alin Meceanu mece, CC0: https://commons.wikimedia.org/wiki/File:Alin_Meceanu_2014_(Unsplash).jpg
+- `assets/prints/lighthouse.jpg`: "Lighthouse Zadar.jpg", Not defined, CC0: https://commons.wikimedia.org/wiki/File:Lighthouse_Zadar.jpg
+- `assets/prints/pencils.jpg`: "Rainbow Pencils (50893865586).jpg", Pierre Blaché from Paris, France, CC0: https://commons.wikimedia.org/wiki/File:Rainbow_Pencils_(50893865586).jpg
+- `assets/prints/bus.jpg`: "Siksika Board of Education School Bus.jpg", Qwexcxewq, CC0: https://commons.wikimedia.org/wiki/File:Siksika_Board_of_Education_School_Bus.jpg
+- `assets/prints/backpack.jpg`: "Wenger backpack.jpg", Sir Tragedy, CC0: https://commons.wikimedia.org/wiki/File:Wenger_backpack.jpg
+- `assets/prints/candles.jpg`: "Birthday Cake with Candles (Unsplash M20ylqCzSZw).jpg", Annie Spratt anniespratt, CC0: https://commons.wikimedia.org/wiki/File:Birthday_Cake_with_Candles_(Unsplash_M20ylqCzSZw).jpg
+- `assets/prints/balloons.jpg`: "Party balloons (Unsplash).jpg", Sofiya Levchenko sofelini, CC0: https://commons.wikimedia.org/wiki/File:Party_balloons_(Unsplash).jpg
+
+### Undated photos of the pile
+- `assets/pile/00.jpg`: "Hot Air Balloon Ride (Unsplash).jpg", ellehem ellehem, CC0: https://commons.wikimedia.org/wiki/File:Hot_Air_Balloon_Ride_(Unsplash).jpg
+- `assets/pile/01.jpg`: "Impressive sunflowers (Unsplash).jpg", Angelika Levshakova levshakova_a, CC0: https://commons.wikimedia.org/wiki/File:Impressive_sunflowers_(Unsplash).jpg
+- `assets/pile/02.jpg`: "Pancakes with Berries (Unsplash).jpg", Herson Rodriguez hero, CC0: https://commons.wikimedia.org/wiki/File:Pancakes_with_Berries_(Unsplash).jpg
+- `assets/pile/03.jpg`: "Fresh strawberries (Unsplash).jpg", Artur Rutkowski alienowicz, CC0: https://commons.wikimedia.org/wiki/File:Fresh_strawberries_(Unsplash).jpg
+- `assets/pile/04.jpg`: "Puppy playing with a toy (Unsplash).jpg", Justin Veenema justinveenema, CC0: https://commons.wikimedia.org/wiki/File:Puppy_playing_with_a_toy_(Unsplash).jpg
+- `assets/pile/05.jpg`: "Hot Air Balloon Launch (Unsplash).jpg", Songeunyoung songeunyoung, CC0: https://commons.wikimedia.org/wiki/File:Hot_Air_Balloon_Launch_(Unsplash).jpg
+- `assets/pile/06.jpg`: "Lighthouse, harbor Saint-Martin-de-Ré, Ré island, Charente-Maritime, France.jpg", Jebulon, CC0: https://commons.wikimedia.org/wiki/File:Lighthouse,_harbor_Saint-Martin-de-R%C3%A9,_R%C3%A9_island,_Charente-Maritime,_France.jpg
+- `assets/pile/07.jpg`: "Ottawa dog (Unsplash).jpg", Anita Peeples anitapeeples, CC0: https://commons.wikimedia.org/wiki/File:Ottawa_dog_(Unsplash).jpg
+- `assets/pile/08.jpg`: "Daniel Watson 2016-07-26 (Unsplash).jpg", Daniel Watson danielwatsondesign, CC0: https://commons.wikimedia.org/wiki/File:Daniel_Watson_2016-07-26_(Unsplash).jpg
+- `assets/pile/09.jpg`: "Cookie stack.jpg", Lisa Fotios, CC0: https://commons.wikimedia.org/wiki/File:Cookie_stack.jpg
+- `assets/pile/10.jpg`: "Yellow toy train (Unsplash).jpg", Dan Paul idantero, CC0: https://commons.wikimedia.org/wiki/File:Yellow_toy_train_(Unsplash).jpg
+- `assets/pile/11.jpg`: "Dew-covered tulip (Unsplash).jpg", Boris Smokrovic borisworkshop, CC0: https://commons.wikimedia.org/wiki/File:Dew-covered_tulip_(Unsplash).jpg
+
+### Photo library in the app recording
+- "Cookie stack.jpg", Lisa Fotios, CC0: https://commons.wikimedia.org/wiki/File:Cookie_stack.jpg
+- "Campfire Cooking (Unsplash).jpg", Evan Kirby evankirby2, CC0: https://commons.wikimedia.org/wiki/File:Campfire_Cooking_(Unsplash).jpg
+- "Fire-cooking-outdoors-camping (23696284934).jpg", www.Pixel.la Free Stock Photos, CC0: https://commons.wikimedia.org/wiki/File:Fire-cooking-outdoors-camping_(23696284934).jpg
+- "Lighthouse, harbor Saint-Martin-de-Ré, Ré island, Charente-Maritime, France.jpg", Jebulon, CC0: https://commons.wikimedia.org/wiki/File:Lighthouse,_harbor_Saint-Martin-de-R%C3%A9,_R%C3%A9_island,_Charente-Maritime,_France.jpg
+- "Lighthouse Zadar.jpg", Not defined, CC0: https://commons.wikimedia.org/wiki/File:Lighthouse_Zadar.jpg
+- "3rd birthday cake (Unsplash 10b8Lvvc-4g).jpg", Annie Spratt anniespratt, CC0: https://commons.wikimedia.org/wiki/File:3rd_birthday_cake_(Unsplash_10b8Lvvc-4g).jpg
+- "Blood Orange Chiffon Cake with Mango Curd (Unsplash).jpg", Karly Gomez karlygomez, CC0: https://commons.wikimedia.org/wiki/File:Blood_Orange_Chiffon_Cake_with_Mango_Curd_(Unsplash).jpg
+- "Carrot Cake Cupcake (Unsplash).jpg", Joseph Gonzalez miracletwentyone, CC0: https://commons.wikimedia.org/wiki/File:Carrot_Cake_Cupcake_(Unsplash).jpg
+- "Coffee cake (Unsplash).jpg", Rachael Gorjestani rachaelgorjestani, CC0: https://commons.wikimedia.org/wiki/File:Coffee_cake_(Unsplash).jpg
+- "Colorful Cake (Unsplash).jpg", Annie Spratt anniespratt, CC0: https://commons.wikimedia.org/wiki/File:Colorful_Cake_(Unsplash).jpg
+- "Barlow Ganj dog (Unsplash).jpg", Akshay Madan iamdesignerr, CC0: https://commons.wikimedia.org/wiki/File:Barlow_Ganj_dog_(Unsplash).jpg
+- "Dog in a snowy forest (Unsplash).jpg", Cam Adams camadams, CC0: https://commons.wikimedia.org/wiki/File:Dog_in_a_snowy_forest_(Unsplash).jpg
+- "Dog on a snowy plain (Unsplash).jpg", Patrick Tomasso impatrickt, CC0: https://commons.wikimedia.org/wiki/File:Dog_on_a_snowy_plain_(Unsplash).jpg
+- "Farm Dog in the Rain (Unsplash).jpg", Overture Creations overture_creations, CC0: https://commons.wikimedia.org/wiki/File:Farm_Dog_in_the_Rain_(Unsplash).jpg
+- "Ottawa dog (Unsplash).jpg", Anita Peeples anitapeeples, CC0: https://commons.wikimedia.org/wiki/File:Ottawa_dog_(Unsplash).jpg
+- "Cat and mouse (Unsplash).jpg", Sarah Dorweiler sarahdorweiler, CC0: https://commons.wikimedia.org/wiki/File:Cat_and_mouse_(Unsplash).jpg
+- "Cat in green grass (Unsplash).jpg", Raphael Schaller raphaelphotoch, CC0: https://commons.wikimedia.org/wiki/File:Cat_in_green_grass_(Unsplash).jpg
+- "Cat unsplash.jpg", Photo by Mikhail Vasilyev on Unsplash, CC0: https://commons.wikimedia.org/wiki/File:Cat_unsplash.jpg
+- "Beach Picnic (Unsplash).jpg", Scott Webb scottwebb, CC0: https://commons.wikimedia.org/wiki/File:Beach_Picnic_(Unsplash).jpg
+- "Picnic in the Woods (Unsplash).jpg", Annie Spratt anniespratt, CC0: https://commons.wikimedia.org/wiki/File:Picnic_in_the_Woods_(Unsplash).jpg
+- "Impressive sunflowers (Unsplash).jpg", Angelika Levshakova levshakova_a, CC0: https://commons.wikimedia.org/wiki/File:Impressive_sunflowers_(Unsplash).jpg
+- "Mark Götz 2016 (Unsplash).jpg", Mark Götz deprofeet, CC0: https://commons.wikimedia.org/wiki/File:Mark_G%C3%B6tz_2016_(Unsplash).jpg
+- "Puppy playing with a toy (Unsplash).jpg", Justin Veenema justinveenema, CC0: https://commons.wikimedia.org/wiki/File:Puppy_playing_with_a_toy_(Unsplash).jpg
+- "Ice Cream Treat (Unsplash).jpg", Joseph Gonzalez miracletwentyone, CC0: https://commons.wikimedia.org/wiki/File:Ice_Cream_Treat_(Unsplash).jpg
+- "Norbert Levajsics 2017-01-13 (Unsplash).jpg", Norbert Levajsics levajsics, CC0: https://commons.wikimedia.org/wiki/File:Norbert_Levajsics_2017-01-13_(Unsplash).jpg
+- "Fresh strawberries (Unsplash).jpg", Artur Rutkowski alienowicz, CC0: https://commons.wikimedia.org/wiki/File:Fresh_strawberries_(Unsplash).jpg
+- "Brigitte Tohm 2016-12-06 (Unsplash).jpg", Brigitte Tohm brigittetohm, CC0: https://commons.wikimedia.org/wiki/File:Brigitte_Tohm_2016-12-06_(Unsplash).jpg
+- "Maria Mekht 2016-11-05 (Unsplash).jpg", Maria Mekht maria_mekht, CC0: https://commons.wikimedia.org/wiki/File:Maria_Mekht_2016-11-05_(Unsplash).jpg
+- "Pancakes with Berries (Unsplash).jpg", Herson Rodriguez hero, CC0: https://commons.wikimedia.org/wiki/File:Pancakes_with_Berries_(Unsplash).jpg
+- "Daniel Watson 2016-07-26 (Unsplash).jpg", Daniel Watson danielwatsondesign, CC0: https://commons.wikimedia.org/wiki/File:Daniel_Watson_2016-07-26_(Unsplash).jpg
+- "Noah Silliman 2016-11-02 (Unsplash).jpg", Noah Silliman noahsilliman, CC0: https://commons.wikimedia.org/wiki/File:Noah_Silliman_2016-11-02_(Unsplash).jpg
+- "Alin Meceanu 2014 (Unsplash).jpg", Alin Meceanu mece, CC0: https://commons.wikimedia.org/wiki/File:Alin_Meceanu_2014_(Unsplash).jpg
+- "Fir trees in the cold snow (Unsplash).jpg", Dan Paul idantero, CC0: https://commons.wikimedia.org/wiki/File:Fir_trees_in_the_cold_snow_(Unsplash).jpg
+- "Snow road by the river (Unsplash).jpg", Ali Inay inayali, CC0: https://commons.wikimedia.org/wiki/File:Snow_road_by_the_river_(Unsplash).jpg
+- "Kite and exciting beach (Unsplash).jpg", Denin Williams deninwilliams, CC0: https://commons.wikimedia.org/wiki/File:Kite_and_exciting_beach_(Unsplash).jpg
+- "Sunset over beach (Unsplash).jpg", Charlie Hang envisual, CC0: https://commons.wikimedia.org/wiki/File:Sunset_over_beach_(Unsplash).jpg
+- "Hot Air Balloon Launch (Unsplash).jpg", Songeunyoung songeunyoung, CC0: https://commons.wikimedia.org/wiki/File:Hot_Air_Balloon_Launch_(Unsplash).jpg
+- "Hot Air Balloon Ride (Unsplash).jpg", ellehem ellehem, CC0: https://commons.wikimedia.org/wiki/File:Hot_Air_Balloon_Ride_(Unsplash).jpg
+- "Tulip-bouquet-vienna (Unsplash).jpg", Gábor Juhász juhg, CC0: https://commons.wikimedia.org/wiki/File:Tulip-bouquet-vienna_(Unsplash).jpg
+
+## Sound effects and drawings
+- Made in code for this film.
+
+## Build code
+- `index.html`, `mix.py`, `build.sh` and `tools/srt.py` reuse some lines of Lemo-Opuscar
+  (https://github.com/lemomo-ai/lemo-opuscar), Copyright (c) 2026 SecondFirst Pty Ltd, trading as LemoLab,
+  MIT License (LICENSE-lemo-opuscar.txt)

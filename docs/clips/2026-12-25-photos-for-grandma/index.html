@@ -1,0 +1,840 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Photos for Grandma</title>
+<style>
+@font-face { font-family: Jost; src: url(fonts/Jost.ttf) format('truetype'); font-weight: 100 900; }
+@font-face { font-family: Caveat; src: url(fonts/Caveat.ttf) format('truetype'); font-weight: 400 700; }
+html, body { margin: 0; background: #F3F0EA; overflow: hidden; }
+canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Photos for Grandma: stick-figure film, 39 s, 60 fps. ?fmt=square gives the 1080x1080 version.
+const SQ = new URLSearchParams(location.search).get('fmt') === 'square';
+const W = SQ ? 1080 : 1920, H = 1080;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+let g = cv.getContext('2d');
+const C = {
+  paper: '#F3F0EA',
+  ink: '#24242C',
+  mute: '#9C978C',
+  tint: '#E2DDD2',
+  fill: '#E9E4DA',
+  sig: '#EB4A2A',
+};
+const LW = 7;
+const EN = 'Jost';
+const TAU = Math.PI * 2;
+
+// ---------------- Math & Easing ----------------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ss = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const eo = x => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const eio = x => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const bell = (t, a, b) => Math.sin(Math.PI * seg(t, a, b)) ** 2;
+const lerpZ = (a, b, u) => Math.exp(lerp(Math.log(a), Math.log(b), u));
+const L2D = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+const V = {
+  add: (a, b) => [a[0] + b[0], a[1] + b[1]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1]],
+  mul: (a, k) => [a[0] * k, a[1] * k],
+  len: a => Math.hypot(a[0], a[1]),
+  norm: a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; },
+};
+function mulberry(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hex(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function mix(a, b, t) {
+  const A = hex(a), B = hex(b);
+  return 'rgb(' + A.map((v, i) => Math.round(lerp(v, B[i], clamp(t)))).join(',') + ')';
+}
+// Damped spring step (pop-in with ~18% overshoot)
+function popS(dt, w = 16, z = 0.52) {
+  if (dt <= 0) return 0;
+  const wd = w * Math.sqrt(Math.max(0.01, 1 - z * z));
+  return clamp(1 - Math.exp(-z * w * dt) * (Math.cos(wd * dt) + (z * w / wd) * Math.sin(wd * dt)), 0, 1.25);
+}
+
+// ---------------- Paper background (drawn once and reused) ----------------
+let paperC = null;
+function paper() {
+  if (!paperC) {
+    paperC = document.createElement('canvas');
+    paperC.width = W; paperC.height = H;
+    const x = paperC.getContext('2d');
+    x.fillStyle = C.paper;
+    x.fillRect(0, 0, W, H);
+    const id = x.getImageData(0, 0, W, H), d = id.data, r = mulberry(42);
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (r() + r() - 1) * 3.0;
+      d[i] += n; d[i + 1] += n; d[i + 2] += n;
+    }
+    x.putImageData(id, 0, 0);
+  }
+  g.drawImage(paperC, 0, 0);
+}
+
+// ---------------- Stick-figure Rig & Even-hose Drawer ----------------
+const GEO = { thigh: .215, shin: .215, hipH: .42, spine: .285, sh: .065, upper: .18, fore: .155, headR: .112, stance: .09 };
+const HOSE = { w: 8, head: 7.5, k: .8 };
+function rest() {
+  return { hx: 0, hy: 0, lean: 0, bend: 0, head: 0, la: -.54, lb: .24, ra: .54, rb: -.24, lfx: 0, lfy: 0, rfx: 0, rfy: 0, hdx: 0, hdy: 0 };
+}
+const KEYS = Object.keys(rest());
+const dirv = a => [Math.sin(a), Math.cos(a)];
+
+function ik(H, F, L1, L2, side) {
+  let dx = F[0] - H[0], dy = F[1] - H[1], d = Math.hypot(dx, dy);
+  const m = (L1 + L2) * 0.9995;
+  if (d > m) { F = [H[0] + dx / d * m, H[1] + dy / d * m]; dx = F[0] - H[0]; dy = F[1] - H[1]; d = m; }
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const px = H[0] + a * dx / d, py = H[1] + a * dy / d;
+  let nx = -dy / d, ny = dx / d;
+  if (nx * side < 0) { nx = -nx; ny = -ny; }
+  return [[px + nx * h, py + ny * h], F];
+}
+
+function joints(f, p) {
+  const S = f.S, bx = f.x, gy = f.gy;
+  const Hp = [bx + p.hx * S, gy - (GEO.hipH - p.hy) * S];
+  const sd = dirv(Math.PI - p.lean);
+  const N = [Hp[0] + sd[0] * GEO.spine * S, Hp[1] + sd[1] * GEO.spine * S];
+  const mid = [(Hp[0] + N[0]) / 2, (Hp[1] + N[1]) / 2], perp = [-sd[1], sd[0]];
+  const Cc = [mid[0] + perp[0] * p.bend * S, mid[1] + perp[1] * p.bend * S];
+  const u = 1 - GEO.sh / GEO.spine;
+  const Sh = [
+    (1 - u) * (1 - u) * Hp[0] + 2 * (1 - u) * u * Cc[0] + u * u * N[0],
+    (1 - u) * (1 - u) * Hp[1] + 2 * (1 - u) * u * Cc[1] + u * u * N[1],
+  ];
+  const lag = clamp(p.hdx / GEO.headR * 0.9, -0.32, 0.32);
+  const hd = dirv(Math.PI - (p.lean + p.head + lag)), hr = GEO.headR * S;
+  const Hd = [N[0] + hd[0] * hr, N[1] + hd[1] * hr];
+  const arm = (a, b) => {
+    const e = dirv(a), E = [Sh[0] + e[0] * GEO.upper * S, Sh[1] + e[1] * GEO.upper * S];
+    const w = dirv(a + b);
+    return [E, [E[0] + w[0] * GEO.fore * S, E[1] + w[1] * GEO.fore * S]];
+  };
+  const footL = [bx + (-GEO.stance + p.lfx) * S, gy - p.lfy * S];
+  const footR = [bx + (GEO.stance + p.rfx) * S, gy - p.rfy * S];
+  return {
+    Hp, N, Cc, Sh, Hd,
+    aL: arm(p.la, p.lb),
+    aR: arm(p.ra, p.rb),
+    lL: ik(Hp, footL, GEO.thigh * S, GEO.shin * S, -1),
+    lR: ik(Hp, footR, GEO.thigh * S, GEO.shin * S, 1),
+  };
+}
+
+function ctrl(A, B, E, k) {
+  const m = [(A[0] + E[0]) / 2, (A[1] + E[1]) / 2];
+  return [B[0] + (B[0] - m[0]) * k, B[1] + (B[1] - m[1]) * k];
+}
+function quadPts(A, Q, E, n = 22) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, s = 1 - t;
+    out.push([s * s * A[0] + 2 * s * t * Q[0] + t * t * E[0], s * s * A[1] + 2 * s * t * Q[1] + t * t * E[1]]);
+  }
+  return out;
+}
+function polyLen(pts) {
+  let L = 0;
+  for (let i = 1; i < pts.length; i++) L += V.len(V.sub(pts[i], pts[i - 1]));
+  return L;
+}
+function strokePoly(pts, targetLen) {
+  if (targetLen <= 0.5 || pts.length < 2) return;
+  let L = 0;
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    const segL = V.len(V.sub(pts[i], pts[i - 1]));
+    if (L + segL >= targetLen) {
+      const k = segL > 1e-6 ? (targetLen - L) / segL : 0;
+      const P = L2D(pts[i - 1], pts[i], k);
+      g.lineTo(P[0], P[1]);
+      break;
+    }
+    g.lineTo(pts[i][0], pts[i][1]);
+    L += segL;
+  }
+  g.stroke();
+}
+
+// ---------------- Spring Simulator ----------------
+const SPR = {
+  hx: [20, .8], hy: [24, .64], lean: [13, .62], bend: [12, .58], head: [9.5, .46],
+  la: [13, .58], ra: [13, .58], lb: [9.5, .48], rb: [9.5, .48],
+  lfx: [28, .85], lfy: [28, .85], rfx: [28, .85], rfy: [28, .85],
+};
+const HEADSPR = [15, .42];
+function simulate(n, target, t0, t1) {
+  const dt = 1 / 600, every = 5, out = []; // record at 120 Hz
+  const st = [];
+  for (let i = 0; i < n; i++) {
+    const p = target(i, t0), v = {};
+    for (const k in p) v[k] = 0;
+    st.push({ p: { ...p }, v, hp: null, hv: [0, 0] });
+  }
+  const rigidHead = p => {
+    const hy = GEO.hipH - p.hy, s = GEO.spine, r = GEO.headR;
+    return [p.hx + Math.sin(p.lean) * s + Math.sin(p.lean + p.head) * r,
+            hy + Math.cos(p.lean) * s + Math.cos(p.lean + p.head) * r];
+  };
+  let step = 0;
+  for (let t = t0; t <= t1 + 1e-9; t += dt, step++) {
+    if (step % every === 0) out.push(st.map(s => ({ ...s.p })));
+    for (let i = 0; i < n; i++) {
+      const s = st[i], tg = target(i, t);
+      for (const k in SPR) {
+        const [w, z] = SPR[k];
+        const a = w * w * (tg[k] - s.p[k]) - 2 * z * w * s.v[k];
+        s.v[k] += a * dt; s.p[k] += s.v[k] * dt;
+      }
+      const R = rigidHead(s.p);
+      if (!s.hp) s.hp = [...R];
+      const [w, z] = HEADSPR;
+      for (let q = 0; q < 2; q++) {
+        const a = w * w * (R[q] - s.hp[q]) - 2 * z * w * s.hv[q];
+        s.hv[q] += a * dt; s.hp[q] += s.hv[q] * dt;
+      }
+      s.p.hdx = clamp(s.hp[0] - R[0], -0.025, 0.025);
+      s.p.hdy = clamp(s.hp[1] - R[1], -0.025, 0.025);
+    }
+  }
+  return {
+    t0, rate: 120, frames: out,
+    at(t) {
+      const f = (t - this.t0) * this.rate;
+      const i = clamp(Math.floor(f), 0, this.frames.length - 2);
+      const u = clamp(f - i);
+      const A = this.frames[i], B = this.frames[i + 1];
+      return A.map((p, k) => {
+        const q = {};
+        for (const key of KEYS) q[key] = lerp(p[key], B[k][key], u);
+        return q;
+      });
+    },
+  };
+}
+
+function idle(seed, t) {
+  const p = rest(), ph = seed * 2.13 + 0.5;
+  p.hx += 0.004 * Math.sin(t * 1.2 + ph);
+  p.lean += 0.011 * Math.sin(t * 1.0 + ph * 1.2);
+  p.hy += 0.0035 * (0.5 + 0.5 * Math.sin(t * 2.0 + ph));
+  p.la -= 0.028 * Math.sin(t * 1.45 + ph);
+  p.ra += 0.028 * Math.sin(t * 1.45 + ph + 0.8);
+  p.head += 0.045 * Math.sin(t * 0.72 + ph * 1.9);
+  return p;
+}
+
+// ---------------- Tangent-Continuous Joined Hands ----------------
+function elbowD(Sh, Hn, L1, L2, down) {
+  let dx = Hn[0] - Sh[0], dy = Hn[1] - Sh[1], d = Math.hypot(dx, dy) || 1e-6;
+  if (d >= L1 + L2) return [Sh[0] + dx * L1 / (L1 + L2), Sh[1] + dy * L1 / (L1 + L2)];
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  let nx = -dy / d, ny = dx / d;
+  if (nx * down[0] + ny * down[1] < 0) { nx = -nx; ny = -ny; }
+  return [Sh[0] + a * dx / d + nx * h, Sh[1] + a * dy / d + ny * h];
+}
+
+// ---------------- Format: wide (default) or square (?fmt=square) ----------------
+const L = SQ
+  ? { fx: 215, px: 610, phone: { cx: 330, cy: 452, w: 378 }, padCam: 290, zoomW: 1000, dateY: 590, subSize: 56, subY: [962, 1032], subMax: 940 }
+  : { fx: 470, px: 1235, phone: { cx: 840, cy: 474, w: 396 }, padCam: 960, zoomW: 1150, dateY: 560, subSize: 50, subY: [1012], subMax: 1700 };
+const GY = 800, TOP = 600, SLOT = 541, S0 = 500;
+const DUR = 39.0;
+
+// ---------------- Images ----------------
+const IMG = {};
+const APP_N = 121, PILE_N = 12;
+const PRINTS = ['cat', 'dog', 'sunflower', 'rabbit', 'pencils', 'bus', 'backpack', 'candles', 'cake', 'balloons', 'melon', 'sailing', 'lighthouse'];
+const pad = (n, k) => String(n).padStart(k, '0');
+function loadImages() {
+  const jobs = [['icon', 'assets/app-icon.png']];
+  PRINTS.forEach(n => jobs.push([n, `assets/prints/${n}.jpg`]));
+  for (let i = 0; i < PILE_N; i++) jobs.push([`pile${i}`, `assets/pile/${pad(i, 2)}.jpg`]);
+  for (let i = 1; i <= APP_N; i++) jobs.push([`app${i}`, `out/app/${pad(i, 3)}.jpg`]);
+  return Promise.all(jobs.map(async ([k, src]) => {
+    const im = new Image(); im.src = src; await im.decode(); IMG[k] = im;
+  }));
+}
+
+// ---------------- Voice and subtitles ----------------
+const VO = [
+  ['v01', 0.35, 3.428], ['v02', 4.30, 3.12], ['v03', 10.35, 1.996],
+  ['v04a', 13.45, 1.1], ['v04b', 17.05, 1.46], ['v04c', 20.72, 0.543],
+  ['v05', 22.80, 2.022], ['v06', 26.35, 1.713], ['v07', 29.45, 4.121],
+];
+const SUBS = [
+  [0.10, 4.05, 'Every year, I print family photos for my grandmother.'],
+  [4.25, 8.55, 'And I write the date on the back of each one, by hand.'],
+  [10.25, 13.30, 'So I built Print Family Photo.'],
+  [13.40, 15.90, 'Pick your photos.'],
+  [16.85, 18.90, 'The dates are already there.'],
+  [20.65, 22.55, 'Print.'],
+  [22.70, 25.95, 'Each print comes out with its date.'],
+  [26.15, 29.10, 'I give it to my grandmother,'],
+  [29.40, 31.42, 'and she adds it to her album,'],
+  [31.42, 34.90, 'where every photo has its date.'],
+];
+
+// ---------------- Text ----------------
+let TXT = null;
+function text(s, x, y, { size = 28, w = 500, col = C.ink, align = 'center', a = 1, track = 0, font = EN, pass = false } = {}) {
+  if (a <= 0.005) return;
+  g.save(); g.globalAlpha *= clamp(a);
+  g.font = `${w} ${size}px ${font}`; g.fillStyle = col; g.textAlign = align; g.textBaseline = 'alphabetic'; g.letterSpacing = track + 'px';
+  g.fillText(s, x, y);
+  if (TXT) {
+    const m = g.measureText(s), M = g.getTransform(), k = M.a;
+    const x0 = (align === 'left' ? x : x - m.width / 2) * k + M.e;
+    TXT.push({ id: s, text: s, x0, x1: x0 + m.width * k, y0: (y - size * .8) * k + M.f, y1: (y + size * .25) * k + M.f, ...(pass ? { pass } : {}) });
+  }
+  g.restore();
+}
+function wrap(s, max) {
+  if (g.measureText(s).width <= max || L.subY.length < 2) return [s];
+  const ws = s.split(' '); let best = null;
+  for (let i = 1; i < ws.length; i++) {
+    const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(g.measureText(a).width, g.measureText(b).width);
+    if (!best || m < best[0]) best = [m, [a, b]];
+  }
+  return best[1];
+}
+function drawSubs(T) {
+  const s = SUBS.find(u => T >= u[0] && T < u[1]); if (!s) return;
+  const a = ss(seg(T, s[0], s[0] + .10)) * (1 - ss(seg(T, s[1] - .10, s[1])));
+  g.save(); g.globalAlpha = a;
+  g.font = `600 ${L.subSize}px ${EN}`;
+  const lines = wrap(s[2], L.subMax), lh = 68;
+  const w = Math.max(...lines.map(l => g.measureText(l).width));
+  const bottom = L.subY[L.subY.length - 1], ys = lines.map((_, i) => bottom - (lines.length - 1 - i) * lh);
+  if (lines.length === 1 && SQ) ys[0] -= 24;
+  const top = ys[0] - L.subSize * .92;
+  g.fillStyle = C.paper; g.strokeStyle = C.tint; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(W / 2 - w / 2 - 32, top, w + 64, ys[ys.length - 1] + L.subSize * .42 - top, 22); g.globalAlpha = a * .95; g.fill(); g.stroke();
+  g.globalAlpha = a;
+  lines.forEach((l, i) => text(l, W / 2, ys[i], { size: L.subSize, w: 600, pass: true }));
+  g.restore();
+}
+
+// ---------------- Real photos ----------------
+function photo(im, x, y, w, { ang = 0, sx = 1, border = 0, a = 1, shadow = 1 } = {}) {
+  const h = w * im.height / im.width;
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.rotate(ang); g.scale(sx, 1);
+  if (shadow) { g.fillStyle = 'rgba(36,36,44,.16)'; g.beginPath(); g.roundRect(-w / 2 - border + w * .015, -h / 2 - border + w * .025, w + 2 * border, h + 2 * border, 3); g.fill(); }
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-w / 2 - border, -h / 2 - border, w + 2 * border, h + 2 * border, 2); g.fill();
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, -w / 2, -h / 2, w, h);
+  g.strokeStyle = 'rgba(36,36,44,.55)'; g.lineWidth = Math.max(1, w * .006);
+  g.strokeRect(-w / 2 - border, -h / 2 - border, w + 2 * border, h + 2 * border);
+  g.restore();
+}
+function back(x, y, w, h, { ang = 0, sx = 1, date = '', u = 1 } = {}) {
+  g.save(); g.translate(x, y); g.rotate(ang); g.scale(sx, 1);
+  g.fillStyle = 'rgba(36,36,44,.14)'; g.fillRect(-w / 2 + 4, -h / 2 + 6, w, h);
+  g.fillStyle = '#FBF9F4'; g.strokeStyle = C.ink; g.lineWidth = Math.max(2, w * .012);
+  g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 4); g.fill(); g.stroke();
+  if (date && u > 0) {
+    g.font = `600 ${h * .26}px Caveat`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    const tw = g.measureText(date).width;
+    g.beginPath(); g.rect(-tw / 2 - 6, -h / 2, (tw + 12) * u, h); g.clip();
+    g.fillStyle = C.ink; g.fillText(date, -tw / 2, 0);
+  }
+  g.restore();
+}
+
+// ---------------- Props ----------------
+function ground(x0, x1) { g.strokeStyle = C.tint; g.lineWidth = LW; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, GY + 6); g.lineTo(x1, GY + 6); g.stroke(); }
+function table(x0, x1) {
+  g.strokeStyle = C.ink; g.lineWidth = 7; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x0, TOP); g.lineTo(x1, TOP); g.moveTo(x0 + 30, TOP); g.lineTo(x0 + 30, GY); g.moveTo(x1 - 30, TOP); g.lineTo(x1 - 30, GY); g.stroke();
+}
+function printer(cx, on) {
+  g.save(); g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = C.ink;
+  g.fillStyle = C.paper; g.beginPath(); g.roundRect(cx - 85, 385, 170, 70, 6); g.fill(); g.stroke();
+  g.fillStyle = C.fill; g.beginPath(); g.roundRect(cx - 135, 430, 270, 168, 18); g.fill(); g.stroke();
+  g.lineWidth = 9; g.beginPath(); g.moveTo(cx - 122, SLOT); g.lineTo(cx + 122, SLOT); g.stroke();
+  g.beginPath(); g.arc(cx + 98, 468, 9, 0, TAU); g.fillStyle = mix(C.mute, C.sig, on); g.fill();
+  g.restore();
+}
+// A photo sliding down out of the slot: only the part below the slot is visible.
+function fromSlot(draw) { g.save(); g.beginPath(); g.rect(-4000, SLOT, 9000, 4000); g.clip(); draw(); g.restore(); }
+
+// ---------------- Figures ----------------
+function reach(j, S, side, target) {
+  const l1 = GEO.upper * S, l2 = GEO.fore * S, d = V.sub(target, j.Sh), n = V.len(d), k = Math.max(1, n / (l1 + l2) * 1.002);
+  const e = elbowD(j.Sh, target, l1 * k, l2 * k, [side * .35, 1]);
+  return [e, target];
+}
+function person(f, p, { R = null, Lh = null, granny = false, smile = 0, arms = true } = {}) {
+  const j = joints(f, p), S = f.S;
+  if (R) j.aR = reach(j, S, 1, R);
+  if (Lh) j.aL = reach(j, S, -1, Lh);
+  const w = 9 * Math.sqrt(S / 480), hr = GEO.headR * S;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = C.ink; g.lineWidth = w;
+  g.beginPath();
+  for (const [K, F] of [j.lL, j.lR]) { const Q = ctrl(j.Hp, K, F, HOSE.k); g.moveTo(...j.Hp); g.quadraticCurveTo(...Q, ...F); }
+  g.moveTo(...j.Hp); g.quadraticCurveTo(...j.Cc, ...j.N); g.stroke();
+  if (granny) { // skirt
+    g.fillStyle = C.fill; g.beginPath(); g.moveTo(j.Hp[0] - S * .05, j.Hp[1] - S * .06); g.lineTo(j.Hp[0] + S * .05, j.Hp[1] - S * .06);
+    g.lineTo(j.Hp[0] + S * .15, j.Hp[1] + S * .24); g.lineTo(j.Hp[0] - S * .15, j.Hp[1] + S * .24); g.closePath(); g.fill(); g.stroke();
+  }
+  g.beginPath();
+  if (arms) for (const [E, H] of arms === 'left' ? [j.aL] : [j.aL, j.aR]) { const Q = ctrl(j.Sh, E, H, HOSE.k); g.moveTo(...j.Sh); g.quadraticCurveTo(...Q, ...H); }
+  g.stroke();
+  const [hx, hy] = j.Hd;
+  g.fillStyle = C.paper;
+  if (granny) { g.fillStyle = C.tint; g.beginPath(); g.arc(hx + hr * .18, hy - hr * 1.28, hr * .46, 0, TAU); g.fill(); g.stroke(); g.fillStyle = C.paper; }
+  g.beginPath(); g.arc(hx, hy, hr, 0, TAU); g.fill(); g.stroke();
+  if (granny) {
+    g.lineWidth = w * .62; const gx = hx - hr * .12, gy = hy - hr * .02, r = hr * .27;
+    g.beginPath(); g.arc(gx - r * 1.35, gy, r, 0, TAU); g.moveTo(gx + r * 2.35, gy); g.arc(gx + r * 1.35, gy, r, 0, TAU);
+    g.moveTo(gx - r * .35, gy); g.lineTo(gx + r * .35, gy); g.moveTo(gx + r * 2.35, gy); g.lineTo(hx + hr * .95, gy - hr * .08); g.stroke();
+  }
+  if (smile > 0) { g.lineWidth = w * .62; g.beginPath(); g.arc(hx - (granny ? hr * .12 : 0), hy + hr * .28, hr * .36, Math.PI * (.5 - .34 * smile), Math.PI * (.5 + .34 * smile)); g.stroke(); }
+  g.restore();
+  return j;
+}
+
+// ---------------- Timings ----------------
+const OUT1 = Array.from({ length: 13 }, (_, k) => 0.75 + k * 0.235);
+const FLIP = []; { let t = 4.45; for (let k = 0; k < 36; k++) { const d = .07 + .7 * Math.pow(.667, k); FLIP.push([t, d]); t += d; } }
+const FLIP_END = FLIP[35][0] + FLIP[35][1];
+const DROP = 9.15;
+const HAND_DATES = ['Aug 9, 2026', 'Jul 18, 2026', 'Feb 8, 2026', 'Apr 25, 2026', 'May 30, 2026', 'Jun 27, 2026', 'Jul 14, 2026', 'Sep 12, 2026'];
+const TAP = { select: 13.55, cat: 14.25, dog: 14.90, print: 15.65, print2: 20.95 };
+const SWIPE = 18.75, SWIPE_D = .72;
+const PRINT_CAT = 22.95, PRINT_DOG = 23.75;
+const TURNS = [32.0, 33.0, 34.0], TURN_D = .52;
+const CLOSE = 35.05;
+
+// ---------------- Main figure (springs) ----------------
+const WALK0 = 24.35, WALK1 = 25.15, GO0 = 25.65, GO1 = 27.45;
+const gx = L.px + 960;                       // Grandma
+const figX = T => {
+  if (T < 24) return L.fx;
+  return lerp(lerp(L.px - 640, L.px - 300, eio(seg(T, WALK0, WALK1))), gx - 285 - 45 * ss(seg(T, 28.0, 28.6)), ss(seg(T, GO0, GO1)));
+};
+const gait = T => T > GO0 && T < GO1 ? bell(T, GO0 - .15, GO1 + .1) ** .5 : T > WALK0 && T < WALK1 ? bell(T, WALK0 - .1, WALK1 + .1) ** .5 : 0;
+function targetPose(i, t) {
+  const p = idle(i + 1, t);
+  if (i === 0) {
+    if (t < 4.2) { p.lean += .05; p.head += .10; p.ra = 1.05 + .08 * Math.sin(t * 5); p.rb = -.35; }
+    if (t > 9.9 && t < 24) {
+      p.ra = lerp(p.ra, .9, ss(seg(t, 10.3, 10.8)) ); p.rb = lerp(p.rb, .95, ss(seg(t, 10.3, 10.8)));
+      p.head += .10 * ss(seg(t, 10.5, 11));
+      if (SQ) { const dn = ss(seg(t, 12.0, 12.4)) * (1 - ss(seg(t, 22.1, 22.35))); p.ra = lerp(p.ra, -.1, dn); p.rb = lerp(p.rb, -.1, dn); }
+    }
+    const k = gait(t), ph = t * TAU * 1.9;
+    if (k > 0) { p.lfx = .13 * Math.sin(ph) * k; p.rfx = -.13 * Math.sin(ph) * k; p.lfy = .05 * Math.max(0, Math.cos(ph)) * k; p.rfy = .05 * Math.max(0, -Math.cos(ph)) * k; p.lean += .09 * k; p.la = -.35 + .5 * Math.sin(ph) * k; }
+  }
+  if (i === 1) { // Grandma receives the photo then looks at it
+    p.lean -= .05 * ss(seg(t, 26.6, 27.4)); p.head -= .16 * ss(seg(t, 27.9, 28.4));
+    p.lfx = .03; p.rfx = -.03;
+  }
+  return p;
+}
+const SIM = simulate(2, targetPose, -1, 30);
+
+// ---------------- World A: printer, figure, Grandma ----------------
+function camA(T) {
+  let x = W / 2, y = H / 2, z = 1;
+  const base = { x: SQ ? 540 : 960, y: 540, z: SQ ? 1 : 1.0 };
+  const s4 = { x: SQ ? 290 : 960, y: 540, z: 1 };
+  const s5 = { x: L.px + (SQ ? 28 : 22), y: SQ ? 662 : 650, z: SQ ? 2.28 : 2.5 };
+  const pick = { x: L.px - (SQ ? 90 : 60), y: SQ ? 590 : 585, z: SQ ? 1.42 : 1.55 };
+  const go = { x: gx - 115, y: SQ ? 570 : 560, z: SQ ? 1.45 : 1.45 };
+  const look = { x: gx - (SQ ? 135 : 85), y: SQ ? 570 : 565, z: SQ ? 1.55 : 1.6 };
+  const M = (a, b, u) => ({ x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: lerpZ(a.z, b.z, u) });
+  let c = base;
+  if (T > 4.5) c = M({ ...base, z: 1.12, x: base.x - (SQ ? 40 : 90) }, s4, eio(seg(T, 11.5, 12.7)));
+  c = M(c, s5, eio(seg(T, 22.3, 23.1)));
+  c = M(c, pick, eio(seg(T, 24.55, 25.35)));
+  c = M(c, go, eio(seg(T, 25.55, 27.35)));
+  c = M(c, look, eio(seg(T, 27.7, 29.0)));
+  return c;
+}
+const toScreen = (c, [x, y]) => [(x - c.x) * c.z + W / 2, (y - c.y) * c.z + H / 2];
+let HAND = [0, 0];
+function worldA(T) {
+  const c = camA(T), late = T > 9;
+  paper();
+  g.save(); g.transform(c.z, 0, 0, c.z, W / 2 - c.x * c.z, H / 2 - c.y * c.z);
+  ground(-900, 4000);
+  const x0 = L.px - 190, x1 = L.px + (SQ ? 330 : 400);
+  table(x0, x1);
+  printer(L.px, Math.max(bell(T, .5, 4), T > 21.6 && T < 25 ? 1 : 0));
+  // shot 1: undated photos come out and pile up
+  if (!late) {
+    const pileX = L.px + (SQ ? 238 : 270);
+    OUT1.forEach((t0, k) => {
+      const u1 = seg(T, t0, t0 + .22), u2 = eio(seg(T, t0 + .22, t0 + .55)); if (u1 <= 0) return;
+      const r = mulberry(k + 5), ex = pileX + (r() - .5) * 34, ey = TOP - 52 - k * 9, w = 156;
+      const x = lerp(L.px, ex, u2), y = lerp(lerp(SLOT - 60, SLOT + 62, u1), ey, u2) - 120 * Math.sin(Math.PI * u2), ang = (r() - .5) * .34 * u2;
+      const d = () => photo(IMG['pile' + k % PILE_N], x, y, w, { ang, border: 5 });
+      if (u2 <= 0) fromSlot(d); else d();
+    });
+  }
+  // shot 5: the same two photos, now with their date
+  const cu = eo(seg(T, PRINT_CAT, PRINT_CAT + .55)), cm = eio(seg(T, PRINT_CAT + .5, PRINT_CAT + .95));
+  const du = eo(seg(T, PRINT_DOG, PRINT_DOG + .45)), dm = eio(seg(T, PRINT_DOG + .4, PRINT_DOG + .85));
+  const catW = 150, dogW = 225;
+  const catRest = [L.px - 100, 689], dogRest = [L.px + 112, 668];
+  if (du > 0) {
+    const d = () => photo(IMG.dog, lerp(L.px, dogRest[0], dm), lerp(SLOT - 76, SLOT + 82, du) + 12 * dm, dogW, { ang: .035 * dm });
+    dm < .02 ? fromSlot(d) : d();
+  }
+  const pose = SIM.at(clamp(T, -1, 29.9)), X = figX(T);
+  const f = { x: X, gy: GY, S: S0 }, fG = { x: gx, gy: GY, S: 470 };
+  let catPos = null;
+  if (cu > 0) catPos = { x: lerp(L.px, catRest[0], cm), y: lerp(SLOT - 113, SLOT + 116, cu) + 4 * cm, ang: -.03 * cm, clip: cm < .02 };
+  if (catPos && catPos.clip) fromSlot(() => photo(IMG.cat, catPos.x, catPos.y, catW, { ang: catPos.ang }));
+  if (!late || T < 24 || true) {
+    let R = null, hold = null;
+    if (T >= 24) {
+      const j0 = joints(f, pose[0]);
+      const free = [X + 120, GY - 190], grab = [catRest[0] - 60, catRest[1] - 20];
+      const g1 = ss(seg(T, 24.75, 25.12)), up = eio(seg(T, 25.2, 25.65));
+      const carry = [X + 135, j0.Sh[1] + 25];
+      R = L2D(L2D(free, grab, g1), carry, up);
+      const give = eio(seg(T, 27.3, 27.8)), give2 = eio(seg(T, 27.95, 28.4));
+      const meet = [gx - 178, GY - 250];
+      R = L2D(R, meet, give); R = L2D(R, [X + 95, GY - 175], give2);
+      if (T >= 25.12) hold = { x: R[0] + 45, y: R[1] + 18, ang: lerp(-.03, .05 * Math.sin(T * 9) * gait(T), up) };
+    }
+    const Tphone = T > 10.25 && T < 23.2;
+    const jm = person(f, pose[0], { R, smile: T > 25.3 && T < 30 ? ss(seg(T, 27.3, 27.9)) : 0 });
+    HAND = toScreen(c, jm.aR[1]);
+    if (Tphone) {
+      const a = popS(T - 10.4, 15, .6);
+      if (T < 11.55) {
+        g.save(); g.translate(jm.aR[1][0] + 4, jm.aR[1][1] - 34); g.rotate(.10); g.scale(a, a); smallPhone(66); g.restore();
+        // idea: three short strokes around the head
+        const s = eo(seg(T, 10.75, 11.0)) * (1 - ss(seg(T, 11.5, 11.8)));
+        if (s > 0) { g.strokeStyle = C.sig; g.lineWidth = 8; g.lineCap = 'round'; [-.62, 0, .62].forEach(q => { const d = [Math.sin(q), -Math.cos(q)], r0 = 82, r1 = r0 + 40 * s; g.beginPath(); g.moveTo(jm.Hd[0] + d[0] * r0, jm.Hd[1] + d[1] * r0); g.lineTo(jm.Hd[0] + d[0] * r1, jm.Hd[1] + d[1] * r1); g.stroke(); }); }
+      }
+      if (T >= 22.55) { const a2 = 1 - (SQ ? ss(seg(T, 22.7, 22.86)) : ss(seg(T, 22.95, 23.2))); g.save(); g.globalAlpha *= a2; g.translate(jm.aR[1][0] + 4, jm.aR[1][1] - 34); g.rotate(.10); smallPhone(66); g.restore(); }
+    }
+    // Grandma
+    let Lg = null;
+    const recv = ss(seg(T, 27.25, 27.75)), lift = eio(seg(T, 28.0, 28.6));
+    if (T > 25) {
+      const jg = joints(fG, pose[1]);
+      Lg = L2D(L2D([gx - 70, GY - 175], [gx - 122, GY - 235], recv), [gx - 122, jg.Hd[1] + 88], lift);
+      if (T >= 27.85) hold = { x: lerp(R[0] + 45, Lg[0] - 35, ss(seg(T, 27.85, 28.0))), y: lerp(R[1] + 18, Lg[1] - 20, ss(seg(T, 27.85, 28.0))), ang: -.05 * lift };
+    }
+    if (catPos && !catPos.clip) { const h = hold || catPos; if (T < 27.85) photo(IMG.cat, h.x, h.y, catW, { ang: h.ang }); }
+    if (T > 25) {
+      if (hold && T >= 27.85) photo(IMG.cat, hold.x, hold.y, catW, { ang: hold.ang });
+      person(fG, pose[1], { Lh: Lg, granny: true, smile: ss(seg(T, 28.0, 28.5)) });
+    }
+    if (T >= 25.12 && T < 27.9 && R) { g.fillStyle = C.ink; g.beginPath(); g.arc(R[0], R[1], 8, 0, TAU); g.fill(); }
+  }
+  g.restore();
+}
+
+// ---------------- World B: dates by hand ----------------
+function worldB(T) {
+  paper();
+  const cx = W / 2, ty = 740, S = 740, gy = ty - 40 + GEO.hipH * S, spread = SQ ? 375 : 560;
+  const k = FLIP.findIndex(([t, d]) => T >= t && T < t + d), done = T >= FLIP_END;
+  const n = T < FLIP[0][0] ? 0 : done ? 36 : k;
+  const p = idle(3, T), slump = ss(seg(T, DROP, DROP + .4)), tired = ss(seg(T, 5, 9));
+  p.lean = .02 + .02 * Math.sin(T * 6) * tired; p.bend = .02 + .03 * tired; p.head = .10 * tired + .30 * slump; p.hy = .02 * slump;
+  const cw = SQ ? 300 : 320, ch = cw / 1.5, cy = 640;
+  const rest = [cx + 170, 660], left0 = [cx - 190, 700];
+  let pen = rest, act = null, left = left0;
+  if (k >= 0) {
+    const [t0, d] = FLIP[k], u = (T - t0) / d;
+    const go = eio(seg(u, 0, .22)), fl = seg(u, .2, .42), wr = seg(u, .42, .8), off = eio(seg(u, .82, 1));
+    const x = lerp(lerp(cx - spread, cx, go), cx + spread, off), y = lerp(lerp(690, cy, go), 690, off) - 60 * Math.sin(Math.PI * off);
+    act = { x, y, fl, wr, s: lerp(lerp(.62, 1, go), .62, off), k };
+    pen = L2D(rest, [cx + lerp(-cw * .36, cw * .36, wr), cy + 6 + 8 * Math.sin(wr * 34)], go);
+    left = L2D(left0, [cx - cw * .5, cy + 10], go * (1 - off));
+    if (off > 0) pen = L2D(pen, rest, off);
+  }
+  // pen falls
+  const PX = SQ ? 115 : 215;
+  const fall = seg(T, DROP, DROP + .28), roll = eo(seg(T, DROP + .28, DROP + .75));
+  const hand = L2D(pen, [cx + PX, 715], slump);
+  const jb = person({ x: cx, gy, S }, p, { arms: act ? 'left' : true, R: [hand[0] + 34, hand[1] - 48], Lh: left });
+  // table front
+  g.fillStyle = C.paper; g.fillRect(0, ty, W, H - ty);
+  g.strokeStyle = C.ink; g.lineWidth = 8; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(SQ ? 40 : 170, ty); g.lineTo(W - (SQ ? 40 : 170), ty); g.stroke();
+  // piles (seen from the front, one photo thick per remaining photo)
+  const sw = cw * .62, sh = sw / 1.5;
+  const pile = (x, m, bk) => { for (let i = 0; i < m; i++) { const r = mulberry(i + (bk ? 90 : 9)), px = x + (r() - .5) * 16, py = ty - 9 - i * 5.2; if (i < m - 1) { g.fillStyle = '#fff'; g.strokeStyle = C.ink; g.lineWidth = 1.6; g.beginPath(); g.rect(px - sw / 2, py - 2, sw, 5); g.fill(); g.stroke(); } else if (bk) back(px, py - sh * .42, sw, sh, { ang: (r() - .5) * .12, date: HAND_DATES[(m - 1) % 8] }); else photo(IMG['pile' + (35 - m + 1) % PILE_N], px, py - sh * .42, sw - 8, { ang: (r() - .5) * .12, border: 4 }); } };
+  pile(cx - spread, 36 - Math.min(36, k >= 0 ? k + 1 : n), false);
+  pile(cx + spread, k >= 0 ? k : n, true);
+  if (act) {
+    const sx = Math.max(.04, Math.abs(Math.cos(Math.PI * act.fl))), w = cw * act.s;
+    if (act.fl < .5) photo(IMG['pile' + act.k % PILE_N], act.x, act.y, w - 10, { sx, border: 5 });
+    else back(act.x, act.y, w, w / 1.5, { sx, date: HAND_DATES[act.k % 8], u: act.wr });
+  }
+  // the writing arm stays in front of the card
+  g.save(); g.strokeStyle = C.ink; g.lineWidth = 9 * Math.sqrt(S / 480); g.lineCap = 'round';
+  if (act) { const h = [pen[0] + 46, pen[1] - 66]; g.beginPath(); g.moveTo(...jb.Sh); g.quadraticCurveTo((jb.Sh[0] + h[0]) / 2 + 30, Math.max(jb.Sh[1], h[1]) + 14, ...h); g.stroke(); }
+  g.restore();
+  // pen
+  g.save();
+  const px = T < DROP ? hand[0] : lerp(cx + PX, cx + PX + 25, fall) + (SQ ? 10 : 60) * roll, py = T < DROP ? hand[1] : lerp(700, ty - 10, fall * fall) - 26 * Math.sin(Math.PI * seg(T, DROP + .28, DROP + .5));
+  g.translate(px, py); g.rotate(T < DROP ? 0 : lerp(0, 1.0, fall) );
+  g.lineCap = 'round'; g.strokeStyle = C.ink; g.lineWidth = 15; g.beginPath(); g.moveTo(9, -13); g.lineTo(58, -82); g.stroke();
+  g.strokeStyle = C.sig; g.lineWidth = 9; g.beginPath(); g.moveTo(9, -13); g.lineTo(58, -82); g.stroke();
+  g.strokeStyle = C.ink; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(8, -11); g.stroke();
+  g.restore();
+  const cnt = Math.min(36, k >= 0 ? k + 1 : Math.max(1, n));
+  text(`${cnt} / 36`, W / 2, SQ ? 190 : 200, { size: SQ ? 140 : 140, w: 600, pass: true });
+}
+
+// ---------------- Phone ----------------
+const RATIO = 2868 / 1320;
+function smallPhone(w) {
+  const h = w * RATIO * .92; g.fillStyle = C.paper; g.strokeStyle = C.ink; g.lineWidth = 7; g.lineJoin = 'round';
+  g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, w * .17); g.fill(); g.stroke();
+  const q = (w - 22) / 3; for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) { g.fillStyle = C.tint; g.fillRect(-w / 2 + 9 + k * (q + 2), -h / 2 + 18 + r * (q + 2), q, q); }
+}
+function phoneRect(T) {
+  const B = L.phone, zh = L.zoomW * RATIO;
+  const cat = { cx: W / 2, cy: L.dateY - (.8175 - .5) * zh, w: L.zoomW }, dog = { cx: W / 2, cy: L.dateY - (.677 - .5) * zh, w: L.zoomW };
+  const small = { cx: HAND[0], cy: HAND[1] - 34, w: 62 };
+  const M = (a, b, u) => ({ cx: lerp(a.cx, b.cx, u), cy: lerp(a.cy, b.cy, u), w: lerpZ(a.w, b.w, u) });
+  let r = M(small, B, eio(seg(T, 11.55, 12.7)));
+  r = M(r, cat, eio(seg(T, 16.7, 17.4)));
+  r = M(r, dog, eio(seg(T, SWIPE + .05, SWIPE + SWIPE_D + .1)));
+  r = M(r, B, eio(seg(T, 20.05, 20.7)));
+  r = M(r, small, eio(seg(T, 21.98, 22.55)));
+  return r;
+}
+function appFrame(T) {
+  if (T < TAP.select) return 1;
+  if (T < TAP.cat) return Math.min(15, 3 + Math.floor((T - TAP.select) * 60));
+  if (T < TAP.dog) return 17;
+  if (T < TAP.print + .06) return 19;
+  if (T < SWIPE) return Math.min(75, 20 + Math.floor((T - TAP.print - .06) * 60));
+  if (T < SWIPE + SWIPE_D) return Math.min(118, 76 + Math.floor((T - SWIPE) * 60));
+  if (T >= TAP.print2 && T < TAP.print2 + .2) return 120;
+  return 119;
+}
+function drawPhone(T) {
+  if (T < 11.55 || T >= 22.55) return;
+  const r = phoneRect(T), h = r.w * RATIO, x = r.cx - r.w / 2, y = r.cy - h / 2, b = r.w * .028, rad = r.w * .155;
+  g.save();
+  g.shadowColor = 'rgba(36,36,44,.30)'; g.shadowBlur = r.w * .09; g.shadowOffsetY = r.w * .04;
+  g.fillStyle = '#15151A'; g.beginPath(); g.roundRect(x - b, y - b, r.w + 2 * b, h + 2 * b, rad + b); g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = '#8E8C88'; g.lineWidth = Math.max(1.5, r.w * .008); g.stroke();
+  g.beginPath(); g.roundRect(x, y, r.w, h, rad); g.clip();
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(IMG['app' + appFrame(T)], x, y, r.w, h);
+  const real = Math.min(ss(seg(T, 11.6, 12.05)), 1 - ss(seg(T, 22.35, 22.55)));
+  if (real < 1) { g.globalAlpha = 1 - real; g.translate(r.cx, r.cy); smallPhone(r.w); }
+  g.restore();
+  // touch dot
+  const dot = (px, py, a, s) => { if (a <= 0) return; const q = r.w / 440, X = x + px * q, Y = y + py * q, R = 25 * q * s;
+    g.save(); g.globalAlpha = a; g.fillStyle = 'rgba(235,74,42,.42)'; g.strokeStyle = '#fff'; g.lineWidth = 3 * q; g.beginPath(); g.arc(X, Y, R, 0, TAU); g.fill(); g.stroke(); g.restore(); };
+  const tap = (t, px, py) => dot(px, py, seg(T, t - .22, t - .10) * (1 - seg(T, t + .10, t + .28)), 1.25 - .35 * seg(T, t - .15, t) + .3 * seg(T, t + .08, t + .28));
+  tap(TAP.select, 379, 84); tap(TAP.cat, 73, 505); tap(TAP.dog, 367, 357); tap(TAP.print, 388, 904); tap(TAP.print2, 220, 879);
+  const su = seg(T, SWIPE, SWIPE + .42);
+  dot(lerp(350, 60, ss(su)), 660, seg(T, SWIPE - .15, SWIPE) * (1 - seg(T, SWIPE + .40, SWIPE + .55)), 1);
+}
+// Both photos fly from the phone to the printer.
+function drawFlight(T) {
+  const c = camA(T), to = toScreen(c, [L.px, 392]), B = L.phone;
+  [['dog', 21.30, .72], ['cat', 21.18, .78]].forEach(([n, t0, d]) => {
+    const u = seg(T, t0, t0 + d); if (u <= 0 || u >= 1) return;
+    const e = eio(u), from = [B.cx, B.cy + (n === 'cat' ? 0 : 0)];
+    const x = lerp(from[0], to[0], e), y = lerp(from[1], to[1], e) - 260 * Math.sin(Math.PI * e) * (n === 'cat' ? 1 : .7);
+    const w0 = n === 'cat' ? B.w * .80 : B.w * .93;
+    photo(IMG[n], x, y, lerp(w0, w0 * .26, e), { ang: (n === 'cat' ? .3 : -.25) * Math.sin(Math.PI * e), a: 1 - ss(seg(u, .9, 1)) });
+  });
+}
+
+// ---------------- Album ----------------
+const PW = 930, PH = 935;
+const SPREADS = [
+  { l: ['melon', 'sailing'], r: 'lighthouse' },
+  { l: ['candles', 'cake'], r: 'balloons' },
+  { l: ['pencils', 'bus'], r: 'backpack' },
+  { l: ['sunflower', 'rabbit'], r: null },
+];
+const SLOT_C = [468, 462], SLOT_W = 560;
+function corners(cx, cy, w, h) {
+  g.fillStyle = C.mute; const q = 26;
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = cx + a * (w / 2 + 5), y = cy + b * (h / 2 + 5); g.beginPath(); g.moveTo(x, y); g.lineTo(x - a * q, y); g.lineTo(x, y - b * q); g.closePath(); g.fill(); }
+}
+function page(k, side, placed) { // drawn from the spine (x = 0) outwards
+  g.fillStyle = side < 0 ? '#E6E0D3' : '#EBE6DB'; g.strokeStyle = C.ink; g.lineWidth = 4;
+  g.beginPath(); g.rect(side < 0 ? -PW : 0, 0, PW, PH); g.fill(); g.stroke();
+  const s = SPREADS[k];
+  if (side < 0) s.l.forEach((n, i) => { const cy = 242 + i * 452; photo(IMG[n], -472 + (i ? 14 : -14), cy, 636, { ang: 0, shadow: 1 }); corners(-472 + (i ? 14 : -14), cy, 636, 424); });
+  else if (s.r) { photo(IMG[s.r], SLOT_C[0], SLOT_C[1], SLOT_W); corners(SLOT_C[0], SLOT_C[1], SLOT_W, SLOT_W * 1.5); }
+  else {
+    if (!placed) { g.setLineDash([14, 12]); g.strokeStyle = C.mute; g.lineWidth = 4; g.strokeRect(SLOT_C[0] - SLOT_W / 2, SLOT_C[1] - SLOT_W * .75, SLOT_W, SLOT_W * 1.5); g.setLineDash([]); }
+    if (placed) photo(IMG.cat, SLOT_C[0], SLOT_C[1], SLOT_W);
+    corners(SLOT_C[0], SLOT_C[1], SLOT_W, SLOT_W * 1.5);
+  }
+  const gr = g.createLinearGradient(0, 0, side * 150, 0); gr.addColorStop(0, 'rgba(36,36,44,.24)'); gr.addColorStop(1, 'rgba(36,36,44,0)');
+  g.fillStyle = gr; g.fillRect(side < 0 ? -150 : 0, 0, 150, PH);
+}
+function cover(side) {
+  g.fillStyle = C.sig; g.strokeStyle = C.ink; g.lineWidth = 8; g.lineJoin = 'round';
+  g.beginPath(); g.roundRect(side < 0 ? -PW - 24 : -6, -22, PW + 30, PH + 44, 16); g.fill(); g.stroke();
+}
+function frontCover() {
+  cover(1);
+  g.strokeStyle = C.ink; g.lineWidth = 6; g.beginPath(); g.moveTo(62, -20); g.lineTo(62, PH + 20); g.stroke();
+  g.fillStyle = C.paper; g.lineWidth = 7; g.beginPath(); g.roundRect(PW / 2 - 215, 215, 500, 380, 14); g.fill(); g.stroke();
+  // a drawn heart on the label
+  const x = PW / 2 + 35, y = 400; g.lineWidth = 9; g.fillStyle = C.sig;
+  g.beginPath(); g.moveTo(x, y + 82); g.bezierCurveTo(x - 130, y - 10, x - 78, y - 112, x, y - 42); g.bezierCurveTo(x + 78, y - 112, x + 130, y - 10, x, y + 82); g.closePath(); g.fill(); g.stroke();
+}
+function edges(side, n) { g.strokeStyle = C.ink; g.lineWidth = 2; g.fillStyle = '#F7F3EA'; for (let i = n; i > 0; i--) { g.beginPath(); g.rect(side < 0 ? -PW - i * 3 : 0, i * 2.2, PW + i * 3, PH); g.fill(); g.stroke(); } }
+function leaf(u, front, rear) { // u: 0 = lying on the left, 1 = lying on the right
+  const c = -Math.cos(Math.PI * u), lift = Math.sin(Math.PI * u) * .13;
+  g.save(); g.transform(Math.max(.012, Math.abs(c)), (c < 0 ? 1 : -1) * lift, 0, 1, 0, 0);
+  (c < 0 ? front : rear)();
+  g.fillStyle = `rgba(36,36,44,${.22 * Math.sin(Math.PI * u)})`; g.fillRect(c < 0 ? -PW : 0, 0, PW, PH);
+  g.restore();
+}
+function albumAt(T) {
+  const M = (a, b, u) => ({ x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), s: lerpZ(a.s, b.s, u) });
+  const far = SQ ? { x: 540, y: 392, s: .5 } : { x: 960, y: 452, s: .5 };
+  const near = SQ ? { x: 540 - SLOT_C[0] * .92, y: 26, s: .92 } : { x: 960, y: 32, s: .94 };
+  const end = SQ ? { x: 540 - PW * .4 / 2, y: 610, s: .40 } : { x: 960 - PW * .40 / 2, y: 590, s: .40 };
+  let a = M(far, near, eio(seg(T, 31.05, 31.85)));
+  return M(a, end, eio(seg(T, CLOSE + .05, CLOSE + .85)));
+}
+function drawAlbum(T) {
+  const a = albumAt(T), open = eio(seg(T, 29.25, 29.85)), close = eio(seg(T, CLOSE, CLOSE + .6));
+  g.save(); g.translate(a.x, a.y); g.scale(a.s, a.s);
+  const placed = T >= 30.95;
+  if (open < 1) {
+    cover(1); edges(1, 5); page(3, 1, false);
+    if (open > .5) { /* left half appears with the turning cover */ }
+    leaf(1 - open, () => { cover(-1); page(3, -1); }, frontCover);
+  } else if (close > 0) {
+    if (close < 1) { cover(1); edges(1, 5); page(0, 1); leaf(close, () => { cover(-1); page(0, -1); }, frontCover); } else { g.fillStyle = '#F7F3EA'; cover(1); edges(1, 5); frontCover(); }
+  } else {
+    let k = 3, tu = 0;
+    TURNS.forEach((t, i) => { if (T >= t + TURN_D) k = 2 - i; else if (T >= t) { k = 3 - i; tu = eio(seg(T, t, t + TURN_D)); } });
+    cover(-1); cover(1); edges(-1, 2 + k); edges(1, 5 - k + 1);
+    if (tu > 0) { page(k - 1, -1, true); page(k, 1, true); leaf(tu, () => page(k, -1, true), () => page(k - 1, 1, true)); }
+    else { page(k, -1, placed); page(k, 1, placed); }
+  }
+  g.restore();
+  return a;
+}
+function worldC(T) {
+  paper();
+  const a = albumAt(T), far = SQ ? { x: 540, y: 392 } : { x: 960, y: 452 }, S = SQ ? 500 : 560;
+  const k = a.s / .5, zc = q => [(q[0] - far.x) * k + a.x, (q[1] - far.y) * k + a.y];
+  const endU = ss(seg(T, CLOSE - .1, CLOSE + .25));
+  if (T < 31.85) {   // out of the picture once the view is close to the album
+    g.save();
+    g.translate(a.x - far.x * k, a.y - far.y * k); g.scale(k, k);
+    const ty = far.y - 26;
+    const p = idle(7, T); p.head = .16 + .05 * Math.sin(T * 1.4); p.lean = .015;
+    const gxC = far.x + (SQ ? 40 : 60), f = { x: gxC, gy: ty + 46 + GEO.hipH * S, S };
+    const u = eio(seg(T, 30.05, 30.85)), rest = [far.x + SLOT_C[0] * .5, far.y + SLOT_C[1] * .5];
+    const from = [gxC + 190, ty - 145], pc = L2D(from, rest, u), w = lerp(150, SLOT_W * .5, u);
+    const hTop = [pc[0] - w * .1, pc[1] - w * .70], away = ss(seg(T, 30.92, 31.3));
+    const RH = L2D(hTop, [gxC + 120, ty - 20], away);
+    const Lh = L2D([far.x + 30, far.y + 120], [gxC - 170, ty + 10], eio(seg(T, 29.3, 29.8)));
+    person(f, p, { granny: true, smile: 1, arms: false });
+    // table
+    g.fillStyle = C.paper; g.fillRect(far.x - 2000, ty, 4000, 1500);
+    g.strokeStyle = C.ink; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(far.x - (SQ ? 500 : 790), ty); g.lineTo(far.x + (SQ ? 500 : 790), ty); g.stroke();
+    ARMS = { f, p, RH, Lh, pc, w, u, show: T < 30.95 };
+    g.restore();
+  } else ARMS = null;
+  drawAlbum(T);
+  if (ARMS) {
+    g.save(); g.globalAlpha *= 1 - endU; g.translate(a.x - far.x * k, a.y - far.y * k); g.scale(k, k);
+    if (ARMS.show) photo(IMG.cat, ARMS.pc[0], ARMS.pc[1], ARMS.w, { ang: .07 * (1 - ARMS.u) });
+    const j = joints(ARMS.f, ARMS.p); g.strokeStyle = C.ink; g.lineWidth = 9 * Math.sqrt(S / 480); g.lineCap = 'round';
+    for (const [side, h] of [[1, ARMS.RH], [-1, ARMS.Lh]]) { const [E, Hn] = reach(j, S, side, h), Q = ctrl(j.Sh, E, Hn, HOSE.k * .6); g.beginPath(); g.moveTo(...j.Sh); g.quadraticCurveTo(...Q, ...Hn); g.stroke(); }
+    g.restore();
+  }
+  // end card
+  const up = t => eo(seg(T, t, t + .5));
+  const e1 = up(CLOSE + .45), e2 = up(CLOSE + .6), e3 = up(CLOSE + .8);
+  if (e1 > 0) {
+    const s = SQ ? 200 : 190, iy = (SQ ? 150 : 138) + 24 * (1 - e1);
+    g.save(); g.globalAlpha = e1; g.shadowColor = 'rgba(36,36,44,.25)'; g.shadowBlur = 24; g.shadowOffsetY = 8;
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(W / 2 - s / 2, iy - s / 2, s, s, s * .225); g.fill(); g.shadowColor = 'transparent'; g.clip();
+    g.drawImage(IMG.icon, W / 2 - s / 2, iy - s / 2, s, s); g.restore();
+    text('Print Family Photo', W / 2, (SQ ? 388 : 376) + 24 * (1 - e2), { size: SQ ? 112 : 124, w: 600, a: e2, track: -2 });
+    text('Every memory, with its date.', W / 2, (SQ ? 474 : 466) + 24 * (1 - e3), { size: SQ ? 54 : 52, w: 500, a: e3, col: C.ink });
+  }
+}
+let ARMS = null;
+
+// ---------------- Frame ----------------
+const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
+const G0 = g, G1 = layer.getContext('2d');
+function over(a, draw) { if (a <= 0) return; if (a >= 1) return draw(); g = G1; g.save(); g.globalAlpha = 1; draw(); g.restore(); g = G0; g.save(); g.globalAlpha = a; g.drawImage(layer, 0, 0); g.restore(); }
+function drawFrame(T) {
+  // scenes change through a very short dip to the paper, never as a double picture
+  const cut = t => T < t ? 1 - ss(seg(T, t - .10, t)) : ss(seg(T, t, t + .14));
+  const w = T < 4.1 ? worldA : T < 10 ? worldB : T < 29.15 ? worldA : worldC;
+  const v = Math.min(T < 1 ? 1 : cut(4.1), cut(10), cut(29.15));
+  if (v < 1) paper();
+  over(v, () => w(T));
+  const pale = ss(seg(T, 11.6, 12.5)) * (1 - ss(seg(T, 21.9, 22.6)));
+  if (pale > 0) { g.save(); g.globalAlpha = .62 * pale; paper(); g.restore(); }
+  drawPhone(T); if (T > 21 && T < 22.3) drawFlight(T);
+  drawSubs(T);
+}
+
+// ---------------- Sound and subtitle events (events.json) ----------------
+function events() {
+  const E = [], e = (t, type, o = {}) => E.push({ t, type, ...o });
+  OUT1.forEach((t, k) => e(t, 'paper_out', { k, pan: .3 }));
+  FLIP.forEach(([t, d], k) => { e(t, 'flip', { k, pan: -.1, v: Math.min(1, .45 + d) }); if (d > .16) e(t + d * .42, 'pen', { d: d * .38, pan: .1 }); });
+  e(DROP + .26, 'pen_drop', { pan: .2 });
+  e(10.45, 'pop'); e(10.78, 'idea'); e(11.55, 'whoosh', { d: 1.1 });
+  for (const k of ['select', 'cat', 'dog', 'print', 'print2']) e(TAP[k], 'ui_tap', { k });
+  e(TAP.print + .08, 'whoosh', { d: .5 }); e(SWIPE, 'whoosh', { d: .5 });
+  e(17.3, 'date'); e(SWIPE + .75, 'date'); e(21.2, 'whoosh', { d: .9 });
+  e(PRINT_CAT, 'print_long', { d: .55, pan: 0 }); e(PRINT_DOG, 'print_long', { d: .45, pan: .1 });
+  e(PRINT_CAT + .9, 'date'); e(PRINT_DOG + .8, 'date');
+  for (let t = WALK0 + .15; t < WALK1; t += .263) e(t, 'step', { pan: -.3 });
+  for (let t = GO0 + .15; t < GO1; t += .263) e(t, 'step', { pan: -.1 });
+  e(27.9, 'warm'); e(29.3, 'page', { d: .55 }); e(30.93, 'place');
+  TURNS.forEach(t => e(t, 'page', { d: TURN_D })); e(CLOSE, 'page', { d: .5 }); e(CLOSE + .55, 'thump'); e(CLOSE + .6, 'end');
+  VO.forEach(([id, t, d]) => e(t, 'vo', { id, d }));
+  SUBS.forEach(([t, t1, en]) => e(t, 'sub', { t1, en }));
+  return E.sort((a, b) => a.t - b.t);
+}
+
+// ---------------- Page contract ----------------
+window.DUR = DUR;
+window.render = drawFrame;
+window.EV = events();
+window.TEXTS = t => { TXT = []; drawFrame(t); const o = TXT; TXT = null; return o; };
+// Every font weight and every image must be ready before the first frame.
+Promise.all([...['500', '600'].map(w => document.fonts.load(`${w} 40px ${EN}`)), document.fonts.load('600 40px Caveat'), loadImages()]).then(() => {
+  if (!document.fonts.check(`600 40px ${EN}`) || !document.fonts.check('600 40px Caveat')) throw new Error('fonts missing');
+  drawFrame(0); window.READY = true;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+1
+00:00:00,100 --> 00:00:04,050
+Every year, I print family photos for my grandmother.
+
+2
+00:00:04,250 --> 00:00:08,550
+And I write the date on the back of each one, by hand.
+
+3
+00:00:10,250 --> 00:00:13,300
+So I built Print Family Photo.
+
+4
+00:00:13,400 --> 00:00:15,900
+Pick your photos.
+
+5
+00:00:16,850 --> 00:00:18,900
+The dates are already there.
+
+6
+00:00:20,650 --> 00:00:22,550
+Print.
+
+7
+00:00:22,700 --> 00:00:25,950
+Each print comes out with its date.
+
+8
+00:00:26,150 --> 00:00:29,100
+I give it to my grandmother,
+
+9
+00:00:29,400 --> 00:00:31,420
+and she adds it to her album,
+
+10
+00:00:31,420 --> 00:00:34,900
+where every photo has its date.
