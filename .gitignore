@@ -22,3 +22,35 @@ LocalSigning.xcconfig
 .guidelines-operation.lock
 .ai-guidelines-operation.lock
 .guidelines/operation.lock
+
+# AI video editing workspace (docs/clips): ignore heavy media, node_modules, and render caches
+# while keeping READMEs, CLAUDE.md, scripts, configs, and project source files tracked.
+docs/clips/**/node_modules/
+docs/clips/**/out/
+docs/clips/**/.remotion/
+docs/clips/**/.hyperframes/
+docs/clips/**/dist/
+docs/clips/raw-videos/*
+!docs/clips/raw-videos/README.md
+docs/clips/inspirations/*.mp4
+docs/clips/inspirations/*.mov
+docs/clips/inspirations/*.webm
+docs/clips/inspirations/*.mkv
+docs/clips/exports/*.mp4
+docs/clips/exports/*.mov
+docs/clips/exports/*.webm
+docs/clips/exports/*.wav
+docs/clips/exports/*.mp3
+docs/clips/assets/music/*.mp3
+docs/clips/assets/music/*.wav
+docs/clips/assets/music/*.ogg
+docs/clips/assets/music/*.flac
+docs/clips/assets/music/*.m4a
+docs/clips/assets/sfx/*.mp3
+docs/clips/assets/sfx/*.wav
+docs/clips/assets/sfx/*.ogg
+docs/clips/assets/sfx/*.flac
+docs/clips/assets/sfx/*.m4a
+docs/clips/assets/fonts/*.ttf
+docs/clips/assets/fonts/*.otf
+docs/clips/assets/fonts/*.woff2
