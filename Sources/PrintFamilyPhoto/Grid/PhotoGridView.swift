@@ -88,7 +88,7 @@ struct PhotoGridContentView: View {
         }
         .toolbar { toolbarContent }
         .toolbar(model.selection.isSelecting ? .hidden : .visible, for: .tabBar)
-        .sheet(item: $printBatch) { batch in
+        .printPreview(item: $printBatch) { batch in
             PrintPreviewView(
                 model: PrintPreviewModel(assets: batch.items.map(\.asset)),
                 hostControllerProvider: ActiveWindowPresenter.topViewController
